@@ -1,0 +1,2 @@
+# Reads item names, shops and menus. Its models are inside the package, so nothing is downloaded later.
+rapidocr_onnxruntime>=1.4,<1.5

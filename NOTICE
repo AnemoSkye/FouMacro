@@ -1,0 +1,23 @@
+FouMacro is licensed under the GNU General Public License v3.0 (see LICENSE).
+
+It is a new program that builds on MMacro by Manas (https://github.com/ManasAarohi1/MMacro, GPL-3.0). Taken from MMacro,
+version 1.5.2, and changed for FouMacro:
+
+  foumacro/data/points.json     button positions, converted to fractions of the window
+  foumacro/data/routes.json     walking routes
+  foumacro/data/auras.json      aura odds
+  foumacro/data/templates/eden.png
+  foumacro/vision/looks.py      colour rules and thresholds
+  foumacro/routines/            the order of steps, timings, and item, recipe and quest names
+
+Because of that, copies you pass on, changed or not, stay under GPL-3.0 and have to come with their source.
+
+MMacro's multi-account files are under the AGPL and are not used here.
+
+The typeface in foumacro/data/fonts is Atkinson Hyperlegible Next by the Braille Institute, under the SIL Open Font License
+(foumacro/data/fonts/OFL.txt).
+
+FouMacro is not made by, or linked to, Roblox, the makers of Sol's RNG, or MMacro.
+
+FouMacro.exe also contains Python, Qt and PySide6 (LGPL-3.0), OpenCV, NumPy, ONNX Runtime, RapidOCR, Pillow, Shapely, mss and psutil,
+each under its own licence.

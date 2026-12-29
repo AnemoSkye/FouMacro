@@ -1,0 +1,19 @@
+# personal: never commit or share these
+.env
+config.json
+config.*.json
+userdata/
+logs/
+stats.jsonl
+cooldowns.json
+*.jsonl
+recording/
+foumacro_settings.json
+calibration_samples/*.png
+
+.venv/
+__pycache__/
+.pytest_cache/
+build/
+dist/
+*.exe
