@@ -1,18 +1,18 @@
 # FouMacro
 
-Automation for Sol's RNG (Roblox) on Windows: fishing, biome items, crafting, merchants, quests, biome trips and Discord reports.
+Automation for Sol's RNG (Roblox) on Windows: fishing, biome items, crafting, merchants, quests and Discord reports.
 It runs on your PC only, and sends nothing unless you switch it on.
 
 ![Overview, while it runs](docs/overview.png)
 
-> Version 0.5.0 ([what changed](CHANGELOG.md)). The engine, reconnect flow and safety parts are covered by tests against a stand-in game. The steps inside the
+> Version 1.0.1 ([what changed](CHANGELOG.md)). The engine, reconnect flow and safety parts are covered by tests against a stand-in game. The steps inside the
 > game follow MMacro's positions and timings and still need a try on the live game: start with **Practice mode** and one job at a time.
 >
 > Macros can be against a game's or Roblox's rules. Using one is at your own risk.
 
 ## Install
 
-1. Download **FouMacro.zip** from the *Releases* section of this page (on the right), not the green Code button.
+1. Download **FouMacro-1.0.1.zip** from the *Releases* section of this page (on the right), not the green Code button.
 2. Unzip the whole folder somewhere, for example in Documents. Keep `FouMacro.exe` and `_internal` together.
 3. Double-click **FouMacro.exe**. You don't need Python or anything else. Windows may say the publisher is unknown: the program
    isn't signed, because that costs money every year.
@@ -32,7 +32,6 @@ To run it from the source code instead (`source.zip`):
 | --- | --- |
 | **Overview** | Choose what you'd like it to do, see what is still missing, and follow along while it runs |
 | **Farming & Items** | Every job with its switch: fishing, biome items, potions, auras, merchants, crafting, quests |
-| **FouSnipe** | Trips to other servers with a rare biome |
 | **Webhooks & Reports** | Hourly report, stats, and what is sent to Discord |
 | **Profiles** | Saved setups, private server, keys, and how FouMacro behaves |
 | **Diagnostics** | Health check, performance, your screen, and the log |
@@ -71,9 +70,10 @@ A normal Roblox window **ignores key presses while it is behind another window**
 
 While you use the PC, steps that need the front wait until you pause for 6 seconds. You can change that under Profiles > General.
 
-To play and work at the same time, give Roblox a desktop of its own: run **FouMacro and Roblox together inside a virtual machine
-or a second Windows session**, and set Profiles > General > *Where Roblox is running* to *In its own virtual machine*. FouMacro does not set the
-session up for you, and it never asks for your Windows password.
+**It can't run in the background.** Roblox only listens to keys and clicks while it is in front, so farming needs the screen. Watching a
+video on a second screen or your phone is fine, and so is a small video window that doesn't cover the buttons. A virtual machine doesn't help:
+Roblox won't start in one. With the PC asleep nothing runs at all, so FouMacro keeps Windows and the screen awake while a run is going.
+You can turn that off under Profiles > General.
 
 ## Staying light
 
@@ -107,41 +107,13 @@ Merchants if you don't need it. Taking a picture of the screen works differently
 - At most one Strange Controller every 20 minutes and one Biome Randomizer every 35. You can make it longer, not shorter.
 - The times are kept on disk. Stopping, starting, a crash or a rejoin never makes one go early.
 - It only counts as used once the biome really changed. If nothing happened it waits 5 minutes, then 10, then 20.
-- Nothing is used during the *Biomes to keep*, in someone else's server, or outside *Only during these* if you picked any.
-
-## FouSnipe
-
-FouSnipe reads posts such as "Glitched! (link)", checks that they hold a private server link and a biome you picked, leaves out what is
-old, doubtful or seen before, and then asks you, goes by itself, or only tells you. After the biome it brings you back.
-
-**It never signs in to Discord as you.** Tools that do need your account token, which breaks Discord's rules and can cost you the
-account. FouMacro refuses to store one. Posts come from a source that somebody allowed:
-
-| Source | What it is |
-| --- | --- |
-| **Bot relay** | A Discord bot of your own hands messages over on this PC. See [examples/relay_bot.py](examples/relay_bot.py) |
-| **Web feed** | An https address that a server owner or a friend keeps up to date |
-| **File** | A text file that another program adds lines to |
-| **Paste** | A link from a friend, pasted under Finds |
-
-Most big public servers don't let you add a bot. Ask their owner for a feed, or share a server with friends.
-
-One line of a feed or file is either plain text or JSON like this. `at` and `ends` are Unix times and may be left out:
-
-```json
-{"biome": "GLITCHED", "link": "https://www.roblox.com/share?code=...&type=Server", "at": 1767000000, "ends": 1767000164}
-```
-
-A trip waits for items, crafts, purchases and talks to finish, never starts while your own server has a biome you picked, and keeps to a
-rest between trips and a most per hour.
-
-![Finds](docs/fousnipe.png)
+- Nothing is used during the *Biomes to keep*, or outside *Only during these* if you picked any.
 
 ## Hourly report
 
 ![Hourly report](docs/report.png)
 
-Biomes, items and whether they worked, fish, trips, merchants, reconnects and what it got stuck on. Only what was really seen and
+Biomes, items and whether they worked, fish, merchants, reconnects and what it got stuck on. Only what was really seen and
 done is counted, and only while the macro was working. Switch it on under **Webhooks & Reports**.
 
 ## When it gets stuck
@@ -157,13 +129,13 @@ it waits for you. Every cause and fix is under **Diagnostics > Health check** an
 1. In Roblox, open the game's page > Servers > your private server > Configure, and copy its link.
 2. Paste it under **Profiles > Private server**. Both kinds work: `roblox.com/share?code=...&type=Server` and
    `roblox.com/games/...?privateServerLinkCode=...`. A public game link is refused, since it would put you in a random server.
-3. Press **Test it now**. The first time, your browser asks whether to open Roblox: tick **Always allow**, or every rejoin will
-   wait at that question.
+3. Press **Test it now**. The first time, your browser asks whether to open Roblox: tick **Always allow**, or set *Open the link with* to
+   *The Roblox app*, which never asks. If the browser keeps waiting for an answer, FouMacro uses the app for its next try.
 
 After a disconnect, crash or freeze it lets go of all keys, gives Roblox 10 seconds to come back by itself, closes it, opens
 your link, waits for the window, goes fullscreen, presses Start and carries on with the queue from a fresh state.
 
-If the browser is in the way, set *Open the link with* to *The Roblox app*. With the browser, each rejoin leaves a tab open:
+With the browser, each rejoin leaves a tab open:
 FouMacro doesn't press keys in your browser to close it.
 
 You have to be signed in to Roblox already. FouMacro never asks for a password and never reads cookies or tokens.
@@ -200,9 +172,8 @@ from an AutoHotkey file under Farming & Items > Walking routes.
 ## Privacy
 
 - All settings, stats and logs stay in `%LOCALAPPDATA%\FouMacro`. An optional `.env` there can hold the webhook and link instead.
-- Two files use the network, both off until you switch them on. `alerts/webhook.py` posts to your discord.com webhook.
-  `snipe/sources.py` reads the feed address you entered, and listens on 127.0.0.1 for your own bot, which only programs on this PC
-  can reach, with a key. A test fails if any other file starts to. There is no update check and no telemetry.
+- One file uses the network, and only after you switch it on: `alerts/webhook.py` posts to your discord.com webhook. A test fails if any
+  other file starts to. There is no update check and no telemetry.
 - Webhook tokens, bot tokens, keys and server codes are taken out of the log before it is written.
 - It reads two things of Roblox's, and changes neither: its log, and the time a merchant's model was last loaded.
 - It does not read the game's memory or put anything into it. Input is ordinary Windows key and mouse input.
@@ -223,7 +194,6 @@ foumacro/
   vision/     regions, samples, colours, text, Roblox's log, the detector
   reconnect/  links and the rejoin flow
   alerts/     rules, the webhook sender, the reporter and its picture
-  snipe/      FouSnipe: sources, parser, dedup and filter, service
   routines/   what it does in the game
   ui/         the window (PySide6)
 tests/        runs without Roblox or Windows

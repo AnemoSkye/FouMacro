@@ -1,0 +1,1251 @@
+{
+ "base": [
+  1920,
+  1080
+ ],
+ "points": {
+  "title.start": {
+   "label": "Start / Play button",
+   "group": "Title screen and HUD",
+   "kind": "button",
+   "rect": [
+    0.02552,
+    0.88796,
+    0.225,
+    0.075
+   ]
+  },
+  "hud.area": {
+   "label": "In-game HUD (side buttons)",
+   "group": "Title screen and HUD",
+   "kind": "area",
+   "rect": [
+    0.0,
+    0.34259,
+    0.03906,
+    0.17593
+   ]
+  },
+  "modal.disconnect": {
+   "label": "Disconnected message",
+   "group": "Title screen and HUD",
+   "kind": "area",
+   "rect": [
+    0.34375,
+    0.34259,
+    0.3125,
+    0.31481
+   ]
+  },
+  "chat.area": {
+   "label": "Chat box",
+   "group": "Title screen and HUD",
+   "kind": "area",
+   "rect": [
+    0.0,
+    0.03704,
+    0.23958,
+    0.26852
+   ]
+  },
+  "chat.toggle": {
+   "label": "Chat button",
+   "group": "Title screen and HUD",
+   "kind": "button",
+   "rect": [
+    0.06563,
+    0.02037,
+    0.0125,
+    0.02222
+   ]
+  },
+  "roll.auto": {
+   "label": "Auto Roll button",
+   "group": "Title screen and HUD",
+   "kind": "button",
+   "rect": [
+    0.35833,
+    0.89815,
+    0.07187,
+    0.03519
+   ]
+  },
+  "side.aura": {
+   "label": "Aura Storage",
+   "group": "Side buttons",
+   "kind": "button",
+   "rect": [
+    0.00521,
+    0.35278,
+    0.025,
+    0.04444
+   ]
+  },
+  "side.collection": {
+   "label": "Collection",
+   "group": "Side buttons",
+   "kind": "button",
+   "rect": [
+    0.00521,
+    0.40278,
+    0.025,
+    0.04444
+   ]
+  },
+  "side.inventory": {
+   "label": "Inventory",
+   "group": "Side buttons",
+   "kind": "button",
+   "rect": [
+    0.00521,
+    0.45278,
+    0.025,
+    0.04444
+   ]
+  },
+  "side.quests": {
+   "label": "Quests",
+   "group": "Side buttons",
+   "kind": "button",
+   "rect": [
+    0.00521,
+    0.50278,
+    0.025,
+    0.04444
+   ]
+  },
+  "collection.exit": {
+   "label": "Collection: Exit",
+   "group": "Side buttons",
+   "kind": "button",
+   "rect": [
+    0.18073,
+    0.10093,
+    0.0401,
+    0.03426
+   ]
+  },
+  "collection.list": {
+   "label": "Collection: list",
+   "group": "Side buttons",
+   "kind": "area",
+   "rect": [
+    0.02031,
+    0.14352,
+    0.2,
+    0.80093
+   ]
+  },
+  "inventory.items_tab": {
+   "label": "Items tab",
+   "group": "Inventory",
+   "kind": "button",
+   "rect": [
+    0.57656,
+    0.30093,
+    0.17135,
+    0.02222
+   ]
+  },
+  "inventory.search": {
+   "label": "Search box",
+   "group": "Inventory",
+   "kind": "button",
+   "rect": [
+    0.42031,
+    0.33148,
+    0.32812,
+    0.01852
+   ]
+  },
+  "inventory.slot1": {
+   "label": "First result",
+   "group": "Inventory",
+   "kind": "button",
+   "rect": [
+    0.41563,
+    0.39537,
+    0.05365,
+    0.09537
+   ]
+  },
+  "inventory.slot2": {
+   "label": "Second result",
+   "group": "Inventory",
+   "kind": "button",
+   "rect": [
+    0.46927,
+    0.39537,
+    0.05365,
+    0.09537
+   ]
+  },
+  "inventory.slot3": {
+   "label": "Third result",
+   "group": "Inventory",
+   "kind": "button",
+   "rect": [
+    0.5224,
+    0.39537,
+    0.05365,
+    0.09537
+   ]
+  },
+  "inventory.amount": {
+   "label": "Use amount",
+   "group": "Inventory",
+   "kind": "button",
+   "rect": [
+    0.26719,
+    0.52315,
+    0.05625,
+    0.0287
+   ]
+  },
+  "inventory.use": {
+   "label": "Use button",
+   "group": "Inventory",
+   "kind": "button",
+   "rect": [
+    0.3276,
+    0.52315,
+    0.05625,
+    0.0287
+   ]
+  },
+  "inventory.close": {
+   "label": "Close X",
+   "group": "Inventory",
+   "kind": "button",
+   "rect": [
+    0.7276,
+    0.25648,
+    0.0224,
+    0.03981
+   ]
+  },
+  "inventory.title": {
+   "label": "Window title",
+   "group": "Inventory",
+   "kind": "area",
+   "rect": [
+    0.46,
+    0.262,
+    0.08,
+    0.028
+   ]
+  },
+  "aura.regular_tab": {
+   "label": "Regular tab",
+   "group": "Aura Storage",
+   "kind": "button",
+   "rect": [
+    0.4026,
+    0.30093,
+    0.17135,
+    0.02222
+   ]
+  },
+  "aura.search": {
+   "label": "Search box",
+   "group": "Aura Storage",
+   "kind": "button",
+   "rect": [
+    0.42031,
+    0.33148,
+    0.27656,
+    0.01852
+   ]
+  },
+  "aura.cell1": {
+   "label": "First aura",
+   "group": "Aura Storage",
+   "kind": "button",
+   "rect": [
+    0.40937,
+    0.37407,
+    0.03333,
+    0.06019
+   ]
+  },
+  "aura.cell2": {
+   "label": "Second aura",
+   "group": "Aura Storage",
+   "kind": "button",
+   "rect": [
+    0.45208,
+    0.37407,
+    0.03333,
+    0.06019
+   ]
+  },
+  "aura.cell3": {
+   "label": "Third aura",
+   "group": "Aura Storage",
+   "kind": "button",
+   "rect": [
+    0.49479,
+    0.37407,
+    0.03333,
+    0.06019
+   ]
+  },
+  "aura.name": {
+   "label": "Selected aura name",
+   "group": "Aura Storage",
+   "kind": "area",
+   "rect": [
+    0.2599,
+    0.31667,
+    0.13125,
+    0.05741
+   ]
+  },
+  "aura.equip": {
+   "label": "Equip button",
+   "group": "Aura Storage",
+   "kind": "button",
+   "rect": [
+    0.2599,
+    0.57778,
+    0.13125,
+    0.025
+   ]
+  },
+  "aura.close": {
+   "label": "Close X",
+   "group": "Aura Storage",
+   "kind": "button",
+   "rect": [
+    0.725,
+    0.25648,
+    0.0224,
+    0.03981
+   ]
+  },
+  "dialogue.choices": {
+   "label": "Choices row",
+   "group": "Dialogue",
+   "kind": "area",
+   "rect": [
+    0.26979,
+    0.85,
+    0.46042,
+    0.0463
+   ]
+  },
+  "dialogue.skip": {
+   "label": "Click to skip area",
+   "group": "Dialogue",
+   "kind": "button",
+   "rect": [
+    0.3849,
+    0.69259,
+    0.3224,
+    0.10556
+   ]
+  },
+  "dialogue.middle": {
+   "label": "Middle choice",
+   "group": "Dialogue",
+   "kind": "button",
+   "rect": [
+    0.26979,
+    0.85,
+    0.46042,
+    0.0463
+   ]
+  },
+  "merchant.slot1": {
+   "label": "Item slot 1",
+   "group": "Merchant shop",
+   "kind": "button",
+   "rect": [
+    0.4526,
+    0.64074,
+    0.09948,
+    0.04907
+   ]
+  },
+  "merchant.slot2": {
+   "label": "Item slot 2",
+   "group": "Merchant shop",
+   "kind": "button",
+   "rect": [
+    0.55208,
+    0.64074,
+    0.09948,
+    0.04907
+   ]
+  },
+  "merchant.slot3": {
+   "label": "Item slot 3",
+   "group": "Merchant shop",
+   "kind": "button",
+   "rect": [
+    0.65156,
+    0.64074,
+    0.09948,
+    0.04907
+   ]
+  },
+  "merchant.slot4": {
+   "label": "Item slot 4",
+   "group": "Merchant shop",
+   "kind": "button",
+   "rect": [
+    0.75104,
+    0.64074,
+    0.09948,
+    0.04907
+   ]
+  },
+  "merchant.slot5": {
+   "label": "Item slot 5",
+   "group": "Merchant shop",
+   "kind": "button",
+   "rect": [
+    0.85052,
+    0.64074,
+    0.09948,
+    0.04907
+   ]
+  },
+  "merchant.detail": {
+   "label": "Item details",
+   "group": "Merchant shop",
+   "kind": "area",
+   "rect": [
+    0.57396,
+    0.34259,
+    0.37188,
+    0.20463
+   ]
+  },
+  "merchant.amount": {
+   "label": "Amount box",
+   "group": "Merchant shop",
+   "kind": "button",
+   "rect": [
+    0.45521,
+    0.55278,
+    0.18594,
+    0.03056
+   ]
+  },
+  "merchant.max": {
+   "label": "Set to max",
+   "group": "Merchant shop",
+   "kind": "button",
+   "rect": [
+    0.64583,
+    0.55278,
+    0.10417,
+    0.03056
+   ]
+  },
+  "merchant.buy": {
+   "label": "Purchase button",
+   "group": "Merchant shop",
+   "kind": "button",
+   "rect": [
+    0.45521,
+    0.58889,
+    0.31927,
+    0.04537
+   ]
+  },
+  "merchant.close": {
+   "label": "Close X",
+   "group": "Merchant shop",
+   "kind": "button",
+   "rect": [
+    0.93437,
+    0.30648,
+    0.01562,
+    0.02778
+   ]
+  },
+  "merchant.answer": {
+   "label": "Purchase result line",
+   "group": "Merchant shop",
+   "kind": "area",
+   "rect": [
+    0.275,
+    0.835,
+    0.45,
+    0.03
+   ]
+  },
+  "merchant.prompt": {
+   "label": "Talk prompt (E)",
+   "group": "Merchant shop",
+   "kind": "area",
+   "rect": [
+    0.36458,
+    0.37037,
+    0.27083,
+    0.33333
+   ]
+  },
+  "fishing.window": {
+   "label": "Fishing window",
+   "group": "Fishing",
+   "kind": "area",
+   "rect": [
+    0.38802,
+    0.66389,
+    0.22448,
+    0.13333
+   ]
+  },
+  "fishing.button": {
+   "label": "Fish / Exit button",
+   "group": "Fishing",
+   "kind": "button",
+   "rect": [
+    0.39948,
+    0.76019,
+    0.0875,
+    0.025
+   ]
+  },
+  "fishing.icon": {
+   "label": "Bite icon",
+   "group": "Fishing",
+   "kind": "area",
+   "rect": [
+    0.60573,
+    0.76296,
+    0.01458,
+    0.02593
+   ]
+  },
+  "fishing.bar": {
+   "label": "Reel bar",
+   "group": "Fishing",
+   "kind": "area",
+   "rect": [
+    0.39531,
+    0.70556,
+    0.21094,
+    0.01944
+   ]
+  },
+  "fishing.catch_bar": {
+   "label": "Catch progress bar",
+   "group": "Fishing",
+   "kind": "area",
+   "rect": [
+    0.40677,
+    0.7463,
+    0.1875,
+    0.01111
+   ]
+  },
+  "fishing.result_title": {
+   "label": "Catch result title",
+   "group": "Fishing",
+   "kind": "area",
+   "rect": [
+    0.41563,
+    0.30648,
+    0.16875,
+    0.0463
+   ]
+  },
+  "fishing.result_close": {
+   "label": "Catch result X",
+   "group": "Fishing",
+   "kind": "button",
+   "rect": [
+    0.56563,
+    0.29167,
+    0.02813,
+    0.05
+   ]
+  },
+  "fishing.result_x": {
+   "label": "Catch result X icon",
+   "group": "Fishing",
+   "kind": "area",
+   "rect": [
+    0.57292,
+    0.30463,
+    0.01406,
+    0.025
+   ]
+  },
+  "fishing.full_notice": {
+   "label": "Bag full notice",
+   "group": "Fishing",
+   "kind": "area",
+   "rect": [
+    0.5,
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "flarg.sell_tab": {
+   "label": "Sell tab",
+   "group": "Flarg's shop",
+   "kind": "button",
+   "rect": [
+    0.58437,
+    0.275,
+    0.18802,
+    0.025
+   ]
+  },
+  "flarg.sell_slot1": {
+   "label": "First fish",
+   "group": "Flarg's shop",
+   "kind": "button",
+   "rect": [
+    0.39479,
+    0.31204,
+    0.07448,
+    0.13241
+   ]
+  },
+  "flarg.sell_all": {
+   "label": "Sell All",
+   "group": "Flarg's shop",
+   "kind": "button",
+   "rect": [
+    0.31198,
+    0.72685,
+    0.0724,
+    0.03796
+   ]
+  },
+  "flarg.sell_confirm": {
+   "label": "Confirm Sell",
+   "group": "Flarg's shop",
+   "kind": "button",
+   "rect": [
+    0.34323,
+    0.54907,
+    0.14792,
+    0.05648
+   ]
+  },
+  "flarg.close": {
+   "label": "Close X",
+   "group": "Flarg's shop",
+   "kind": "button",
+   "rect": [
+    0.7474,
+    0.225,
+    0.025,
+    0.04444
+   ]
+  },
+  "flarg.points": {
+   "label": "Fish points",
+   "group": "Flarg's shop",
+   "kind": "area",
+   "rect": [
+    0.65,
+    0.23148,
+    0.0849,
+    0.03241
+   ]
+  },
+  "flarg.buy_tab": {
+   "label": "Buy tab",
+   "group": "Flarg's shop",
+   "kind": "button",
+   "rect": [
+    0.39271,
+    0.275,
+    0.18802,
+    0.025
+   ]
+  },
+  "flarg.buy_grid": {
+   "label": "Buy list",
+   "group": "Flarg's shop",
+   "kind": "area",
+   "rect": [
+    0.39271,
+    0.30741,
+    0.37969,
+    0.46389
+   ]
+  },
+  "flarg.buy_name": {
+   "label": "Picked item name",
+   "group": "Flarg's shop",
+   "kind": "area",
+   "rect": [
+    0.23229,
+    0.575,
+    0.15208,
+    0.05
+   ]
+  },
+  "flarg.purchase": {
+   "label": "Purchase",
+   "group": "Flarg's shop",
+   "kind": "button",
+   "rect": [
+    0.23229,
+    0.71481,
+    0.15208,
+    0.05
+   ]
+  },
+  "flarg.confirm_title": {
+   "label": "Confirm window title",
+   "group": "Flarg's shop",
+   "kind": "area",
+   "rect": [
+    0.36771,
+    0.3463,
+    0.26458,
+    0.03611
+   ]
+  },
+  "flarg.confirm_amount": {
+   "label": "Confirm amount box",
+   "group": "Flarg's shop",
+   "kind": "button",
+   "rect": [
+    0.54479,
+    0.44259,
+    0.07396,
+    0.05
+   ]
+  },
+  "flarg.confirm_stock": {
+   "label": "Confirm stock line",
+   "group": "Flarg's shop",
+   "kind": "area",
+   "rect": [
+    0.50781,
+    0.50185,
+    0.1474,
+    0.03148
+   ]
+  },
+  "flarg.confirm_buy": {
+   "label": "Confirm button",
+   "group": "Flarg's shop",
+   "kind": "button",
+   "rect": [
+    0.5151,
+    0.54537,
+    0.13281,
+    0.04444
+   ]
+  },
+  "flarg.confirm_close": {
+   "label": "Confirm X",
+   "group": "Flarg's shop",
+   "kind": "button",
+   "rect": [
+    0.64427,
+    0.3463,
+    0.02083,
+    0.03704
+   ]
+  },
+  "craft.close": {
+   "label": "Close X",
+   "group": "Stella's cauldron",
+   "kind": "button",
+   "rect": [
+    0.95381,
+    0.15004,
+    0.01969,
+    0.035
+   ]
+  },
+  "craft.search": {
+   "label": "Recipe search",
+   "group": "Stella's cauldron",
+   "kind": "button",
+   "rect": [
+    0.76505,
+    0.23323,
+    0.1862,
+    0.02478
+   ]
+  },
+  "craft.list": {
+   "label": "Recipe list",
+   "group": "Stella's cauldron",
+   "kind": "area",
+   "rect": [
+    0.72995,
+    0.25986,
+    0.2401,
+    0.58659
+   ]
+  },
+  "craft.slot": {
+   "label": "First recipe slot",
+   "group": "Stella's cauldron",
+   "kind": "button",
+   "rect": [
+    0.73355,
+    0.25986,
+    0.2329,
+    0.11439
+   ]
+  },
+  "craft.picked": {
+   "label": "Picked recipe",
+   "group": "Stella's cauldron",
+   "kind": "area",
+   "rect": [
+    0.025,
+    0.2,
+    0.24502,
+    0.249
+   ]
+  },
+  "craft.open": {
+   "label": "Open Recipe",
+   "group": "Stella's cauldron",
+   "kind": "button",
+   "rect": [
+    0.07812,
+    0.7427,
+    0.06586,
+    0.0345
+   ]
+  },
+  "craft.auto": {
+   "label": "Auto button",
+   "group": "Stella's cauldron",
+   "kind": "button",
+   "rect": [
+    0.19221,
+    0.7427,
+    0.06586,
+    0.0345
+   ]
+  },
+  "craft.bar": {
+   "label": "Button bar",
+   "group": "Stella's cauldron",
+   "kind": "area",
+   "rect": [
+    0.0299,
+    0.73407,
+    0.23522,
+    0.05175
+   ]
+  },
+  "craft.window": {
+   "label": "Add Ingredients window",
+   "group": "Stella's cauldron",
+   "kind": "area",
+   "rect": [
+    0.37344,
+    0.35,
+    0.25312,
+    0.3
+   ]
+  },
+  "craft.window_title": {
+   "label": "Add Ingredients title",
+   "group": "Stella's cauldron",
+   "kind": "area",
+   "rect": [
+    0.37344,
+    0.35,
+    0.25312,
+    0.0225
+   ]
+  },
+  "craft.window_close": {
+   "label": "Add Ingredients X",
+   "group": "Stella's cauldron",
+   "kind": "button",
+   "rect": [
+    0.61239,
+    0.35,
+    0.01266,
+    0.0225
+   ]
+  },
+  "craft.add_all": {
+   "label": "Add Everything",
+   "group": "Stella's cauldron",
+   "kind": "button",
+   "rect": [
+    0.38097,
+    0.6215,
+    0.11277,
+    0.0255
+   ]
+  },
+  "craft.craft": {
+   "label": "Craft button",
+   "group": "Stella's cauldron",
+   "kind": "button",
+   "rect": [
+    0.50626,
+    0.6215,
+    0.11277,
+    0.0255
+   ]
+  },
+  "craft.confirm": {
+   "label": "Warning: confirm button",
+   "group": "Stella's cauldron",
+   "kind": "button",
+   "rect": [
+    0.50959,
+    0.58625,
+    0.10149,
+    0.03375
+   ]
+  },
+  "craft.dont_show": {
+   "label": "Warning: don't show again",
+   "group": "Stella's cauldron",
+   "kind": "button",
+   "rect": [
+    0.41077,
+    0.55325,
+    0.00759,
+    0.0135
+   ]
+  },
+  "craft.messages": {
+   "label": "Craft message line",
+   "group": "Stella's cauldron",
+   "kind": "area",
+   "rect": [
+    0.275,
+    0.7,
+    0.45,
+    0.17
+   ]
+  },
+  "craft.toasts": {
+   "label": "Notifications",
+   "group": "Stella's cauldron",
+   "kind": "area",
+   "rect": [
+    0.795,
+    0.399,
+    0.199,
+    0.5
+   ]
+  },
+  "selector.close": {
+   "label": "Close X",
+   "group": "Biome Selector",
+   "kind": "button",
+   "rect": [
+    0.67135,
+    0.31019,
+    0.01615,
+    0.0287
+   ]
+  },
+  "selector.window": {
+   "label": "Selector window",
+   "group": "Biome Selector",
+   "kind": "area",
+   "rect": [
+    0.27,
+    0.26,
+    0.46,
+    0.48
+   ]
+  },
+  "memory.cards": {
+   "label": "Card grid (5 x 4)",
+   "group": "Memory Match",
+   "kind": "area",
+   "rect": [
+    0.39959,
+    0.295,
+    0.29531,
+    0.45
+   ]
+  },
+  "memory.close": {
+   "label": "Close button",
+   "group": "Memory Match",
+   "kind": "button",
+   "rect": [
+    0.44094,
+    0.76,
+    0.11812,
+    0.035
+   ]
+  },
+  "memory.start": {
+   "label": "Start button",
+   "group": "Memory Match",
+   "kind": "button",
+   "rect": [
+    0.356,
+    0.55333,
+    0.288,
+    0.02667
+   ]
+  },
+  "memory.start_close": {
+   "label": "Start window X",
+   "group": "Memory Match",
+   "kind": "button",
+   "rect": [
+    0.6372,
+    0.41289,
+    0.01,
+    0.01778
+   ]
+  },
+  "quest.panel": {
+   "label": "Quest paper",
+   "group": "Quest Board",
+   "kind": "area",
+   "rect": [
+    0.78,
+    0.21464,
+    0.2,
+    0.57072
+   ]
+  },
+  "quest.next": {
+   "label": "Next paper",
+   "group": "Quest Board",
+   "kind": "button",
+   "rect": [
+    0.70119,
+    0.48611,
+    0.01562,
+    0.02778
+   ]
+  },
+  "fischl.title": {
+   "label": "Title",
+   "group": "Fischl's daily shop",
+   "kind": "area",
+   "rect": [
+    0.3,
+    0.30463,
+    0.4,
+    0.03148
+   ]
+  },
+  "fischl.close": {
+   "label": "Close X",
+   "group": "Fischl's daily shop",
+   "kind": "button",
+   "rect": [
+    0.68229,
+    0.30463,
+    0.01771,
+    0.03148
+   ]
+  },
+  "fischl.next": {
+   "label": "Next page",
+   "group": "Fischl's daily shop",
+   "kind": "button",
+   "rect": [
+    0.71875,
+    0.42778,
+    0.03021,
+    0.17593
+   ]
+  },
+  "fischl.timer": {
+   "label": "Restock timer",
+   "group": "Fischl's daily shop",
+   "kind": "area",
+   "rect": [
+    0.64062,
+    0.25741,
+    0.05625,
+    0.03981
+   ]
+  },
+  "fischl.card1": {
+   "label": "Card 1",
+   "group": "Fischl's daily shop",
+   "kind": "button",
+   "rect": [
+    0.30208,
+    0.33981,
+    0.12812,
+    0.35185
+   ]
+  },
+  "fischl.name1": {
+   "label": "Card 1 name",
+   "group": "Fischl's daily shop",
+   "kind": "area",
+   "rect": [
+    0.32344,
+    0.48333,
+    0.08594,
+    0.02315
+   ]
+  },
+  "fischl.coins1": {
+   "label": "Card 1 coins button",
+   "group": "Fischl's daily shop",
+   "kind": "button",
+   "rect": [
+    0.30677,
+    0.65,
+    0.05677,
+    0.03519
+   ]
+  },
+  "fischl.points1": {
+   "label": "Card 1 points button",
+   "group": "Fischl's daily shop",
+   "kind": "button",
+   "rect": [
+    0.36979,
+    0.65,
+    0.05677,
+    0.03519
+   ]
+  },
+  "fischl.card2": {
+   "label": "Card 2",
+   "group": "Fischl's daily shop",
+   "kind": "button",
+   "rect": [
+    0.43646,
+    0.33981,
+    0.12812,
+    0.35185
+   ]
+  },
+  "fischl.name2": {
+   "label": "Card 2 name",
+   "group": "Fischl's daily shop",
+   "kind": "area",
+   "rect": [
+    0.45781,
+    0.48333,
+    0.08594,
+    0.02315
+   ]
+  },
+  "fischl.coins2": {
+   "label": "Card 2 coins button",
+   "group": "Fischl's daily shop",
+   "kind": "button",
+   "rect": [
+    0.44115,
+    0.65,
+    0.05677,
+    0.03519
+   ]
+  },
+  "fischl.points2": {
+   "label": "Card 2 points button",
+   "group": "Fischl's daily shop",
+   "kind": "button",
+   "rect": [
+    0.50417,
+    0.65,
+    0.05677,
+    0.03519
+   ]
+  },
+  "fischl.card3": {
+   "label": "Card 3",
+   "group": "Fischl's daily shop",
+   "kind": "button",
+   "rect": [
+    0.57031,
+    0.33981,
+    0.12812,
+    0.35185
+   ]
+  },
+  "fischl.name3": {
+   "label": "Card 3 name",
+   "group": "Fischl's daily shop",
+   "kind": "area",
+   "rect": [
+    0.59167,
+    0.48333,
+    0.08594,
+    0.02315
+   ]
+  },
+  "fischl.coins3": {
+   "label": "Card 3 coins button",
+   "group": "Fischl's daily shop",
+   "kind": "button",
+   "rect": [
+    0.575,
+    0.65,
+    0.05677,
+    0.03519
+   ]
+  },
+  "fischl.points3": {
+   "label": "Card 3 points button",
+   "group": "Fischl's daily shop",
+   "kind": "button",
+   "rect": [
+    0.63802,
+    0.65,
+    0.05677,
+    0.03519
+   ]
+  },
+  "daily.claim": {
+   "label": "Daily rewards: Claim",
+   "group": "Popups and Eden",
+   "kind": "button",
+   "rect": [
+    0.42552,
+    0.59907,
+    0.14948,
+    0.03981
+   ]
+  },
+  "daily.close": {
+   "label": "Daily rewards: Close",
+   "group": "Popups and Eden",
+   "kind": "button",
+   "rect": [
+    0.73073,
+    0.35185,
+    0.01667,
+    0.02963
+   ]
+  },
+  "eden.contract": {
+   "label": "Eden: Contract choice",
+   "group": "Popups and Eden",
+   "kind": "button",
+   "rect": [
+    0.26979,
+    0.85,
+    0.46042,
+    0.0463
+   ]
+  },
+  "biome.banner": {
+   "label": "Biome name on screen",
+   "group": "Popups and Eden",
+   "kind": "area",
+   "rect": [
+    0.0,
+    0.81481,
+    0.21875,
+    0.05556
+   ]
+  }
+ }
+}

@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.0.1
+
+The first official version.
+
+### Removed
+
+**FouSnipe**, the part that looked for other people's servers. FouMacro now only plays in your own private server. Its settings are left out by
+themselves, and everything else stays as you had it.
+
+### Fixed
+
+| What went wrong | Now |
+| --- | --- |
+| The Play button on the title screen was only recognised in green, so a rejoin could wait there. | The blue lettering of the newer title screen is recognised as well. The colour rule comes from [PSniper](https://github.com/Yuzuteio/PSniper) by **Prae**. |
+| A rejoin opened your browser, which asked "Open Roblox?" and waited for an answer. | The Roblox app gets every second try, and every try once that worked. |
+| Roblox opens over the whole screen and then falls back to a window, so buttons were missed. | Full screen is checked again after joining. |
+| On a busy PC, a rejoin gave up when Roblox was slow to come to the front. | It waits longer and tries a second way. |
+| A link opened while Roblox was running left a second, short log. Following that one hid the join. | Such logs are left alone. |
+| Right after joining, fishing sometimes thought it was still at the water. | It always walks there first. |
+
+### New
+
+- *Keep the PC awake while it runs*, under Profiles > General
+- The **Aurora** biome
+
+### Corrected
+
+The advice to run Roblox in a virtual machine was wrong: Roblox won't start in one.
+
 ## 0.5.0
 
 ### What was wrong with the Strange Controller and Biome Randomizer
