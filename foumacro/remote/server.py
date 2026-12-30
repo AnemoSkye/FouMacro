@@ -635,10 +635,7 @@ class RemoteServer:
             biome = w.biome or ""
             biome_at = w.biome_at
             biome_wall = w.biome_wall
-            game_time = w.game_time or ""
-            game_clock = w.game_clock or ""
-            game_solar_deg = w.game_solar_deg
-            game_solar_pm = w.game_solar_pm
+            game_time, game_clock, game_solar_deg, game_solar_pm = w.live_time(now)
             aura = w.aura or ""
             in_menu = bool(w.in_menu)
             visiting = getattr(w, "visiting", "") or ""

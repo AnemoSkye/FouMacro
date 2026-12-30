@@ -46,6 +46,8 @@ def merchant_in(text: str) -> str | None:
 
 _CLOCK_RE = re.compile(r"\b([0-2]?\d)\s*[:.;]\s*([0-5]\d)(?:\s*(am|pm))?\b", re.I)
 _PHASE_RE = re.compile(r"\b(daytime|nighttime|sunrise|sunset|dawn|dusk|day|night)\b", re.I)
+_PLAY_BTN_RE = re.compile(r"^(?:play|start)(?:\s+game)?$", re.I)
+_ECO_START_ROI = (0.0, 0.82, 0.35, 0.18)
 
 
 def parse_game_time(text: str) -> dict | None:
@@ -133,6 +135,8 @@ class Detector:
         self._times = collections.deque(maxlen=20)
         self._chat_at = self._chat_read_at = 0.0
         self._time_at = 0.0
+        self._start_ocr_at = -1e9
+        self._start_ocr_pos: tuple[float, float] | None = None
         self._chat_seen: np.ndarray | None = None
         self._chat_new_from = 0             # only the rows from here down hold new lines. 0: all of them
         self._chat_last: dict[str, float] = {}
@@ -230,9 +234,39 @@ class Detector:
                 crop(frame, type(roi)(roi.x, above, roi.w, roi.h)))):       # grass is green above as well
             return roi.centre
         if self.tail.aura and not self.tail.in_menu:        # playing already: something blue down there is something else
+            self._start_ocr_pos = None
             return None
         h, w = frame.shape[:2]
-        return looks.play_word(crop(frame, type(roi)(*looks.PLAY_WORD)), w, h)
+        pos = looks.play_word(crop(frame, type(roi)(*looks.PLAY_WORD)), w, h)
+        if pos is not None:
+            return pos
+        if performance.eco(self.cfg) and self.ocr.available:
+            return self._find_start_ocr(frame, roi)
+        return None
+
+    def _find_start_ocr(self, frame: np.ndarray, roi) -> tuple[float, float] | None:
+        now = self.clock.now()
+        if now - self._start_ocr_at < 2.0:
+            return self._start_ocr_pos
+        self._start_ocr_at = now
+        try:
+            scan_roi = type(roi)(*_ECO_START_ROI)
+            img = crop(frame, scan_roi)
+            if img.size == 0:
+                self._start_ocr_pos = None
+                return None
+            ih, iw = img.shape[:2]
+            for ln in self.ocr.read(img, scale=1.5, quick=True):
+                if _PLAY_BTN_RE.match((ln.text or "").strip()):
+                    self._start_ocr_pos = (
+                        float(scan_roi.x + (ln.x / iw) * scan_roi.w),
+                        float(scan_roi.y + (ln.y / ih) * scan_roi.h),
+                    )
+                    return self._start_ocr_pos
+        except Exception as e:
+            log.debug("Eco Play button OCR failed: %s", e)
+        self._start_ocr_pos = None
+        return None
 
     def hud_up(self, frame: np.ndarray) -> bool:
         return self.matcher.has("hud") and self.matcher.seen("hud", frame) is not None

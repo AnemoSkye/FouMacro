@@ -5,6 +5,9 @@ import threading
 from dataclasses import dataclass, field
 
 
+SOLS_MINS_PER_REAL_S = 5.0
+
+
 @dataclass
 class World:
     biome: str = ""
@@ -15,6 +18,8 @@ class World:
     game_solar_deg: float | None = None
     game_solar_pm: bool | None = None
     game_time_at: float = 0.0
+    game_clock_mins: float | None = None
+    game_clock_at: float = 0.0
     aura: str = ""
     in_menu: bool = False
     place: str = "unknown"              # unknown, spawn or fishing_spot
@@ -34,6 +39,7 @@ class World:
         with self.lock:
             self.biome, self.aura, self.game_time = "", "", ""
             self.game_clock, self.game_solar_deg, self.game_solar_pm = "", None, None
+            self.game_clock_mins, self.game_clock_at = None, 0.0
 
     def set_biome(self, name: str, now: float, wall: float) -> bool:
         """True when it changed."""
@@ -59,9 +65,16 @@ class World:
             if name and name != self.game_time:
                 self.game_time = name
                 changed = True
-            if clock and clock != self.game_clock:
-                self.game_clock = clock
-                changed = True
+            if clock:
+                parts = clock.split(":")
+                if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+                    hh, mm = int(parts[0]), int(parts[1])
+                    if 0 <= hh <= 23 and 0 <= mm <= 59:
+                        self.game_clock_mins = float(hh * 60 + mm)
+                        self.game_clock_at = now
+                if clock != self.game_clock:
+                    self.game_clock = clock
+                    changed = True
             if solar_deg is not None and solar_deg != self.game_solar_deg:
                 self.game_solar_deg = solar_deg
                 changed = True
@@ -71,3 +84,25 @@ class World:
             if changed:
                 self.game_time_at = now
             return changed
+
+    def live_time(self, now: float) -> tuple[str, str, float | None, bool | None]:
+        """Advance Sol's RNG time at 5 in-game minutes per real second from the last OCR anchor."""
+        with self.lock:
+            if self.game_clock_mins is not None:
+                elapsed = max(0.0, now - self.game_clock_at)
+                mins = (self.game_clock_mins + elapsed * SOLS_MINS_PER_REAL_S) % 1440.0
+                hh, mm = divmod(int(mins), 60)
+                clock_str = f"{hh:02d}:{mm:02d}"
+                if 330 <= mins < 420:       # 05:30 - 06:59
+                    phase = "Sunrise"
+                elif 420 <= mins < 1050:    # 07:00 - 17:29
+                    phase = "Daytime"
+                elif 1050 <= mins < 1140:   # 17:30 - 18:59
+                    phase = "Sunset"
+                else:
+                    phase = "Nighttime"
+                hours = mins / 60.0
+                is_pm = hours >= 12.0
+                solar_deg = (hours - 6.0) * 15.0 if not is_pm else (18.0 - hours) * 15.0
+                return phase, clock_str, round(max(-90.0, min(90.0, solar_deg)), 2), is_pm
+            return self.game_time, self.game_clock, self.game_solar_deg, self.game_solar_pm

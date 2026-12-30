@@ -233,10 +233,80 @@ def test_parse_game_time_and_world_reset():
     assert parse_game_time("Nighttime") == {"clock": "", "phase": "Nighttime", "solar_deg": None, "is_pm": None}
     assert parse_game_time("nothing here") is None
 
-    # World.set_time and left_server reset
+    # World.set_time, live_time (5 Sol's RNG mins / real s), and left_server reset
     w = World()
-    assert w.set_time("Daytime", 1.0, clock="07:04", solar_deg=16.0, is_pm=False)
-    assert not w.set_time("Daytime", 2.0, clock="07:04", solar_deg=16.0, is_pm=False)
+    assert w.set_time("Daytime", 10.0, clock="07:04", solar_deg=16.0, is_pm=False)
+    assert not w.set_time("Daytime", 10.0, clock="07:04", solar_deg=16.0, is_pm=False)
     assert w.game_clock == "07:04" and w.game_solar_deg == 16.0 and w.game_solar_pm is False
+    # 12 real seconds * 5 min/s = +60 min -> 08:04 (+31.0 deg AM)
+    phase, clk, deg, is_pm = w.live_time(22.0)
+    assert (phase, clk, deg, is_pm) == ("Daytime", "08:04", 31.0, False)
+    # Midnight wrap: 23:55 + 2.0 real seconds = +10 min -> 00:05
+    w.set_time("Nighttime", 50.0, clock="23:55", solar_deg=-88.75, is_pm=True)
+    phase, clk, deg, is_pm = w.live_time(52.0)
+    assert (phase, clk, is_pm) == ("Nighttime", "00:05", False)
+    assert deg is not None and deg < -85.0
     w.left_server()
     assert w.game_time == "" and w.game_clock == "" and w.game_solar_deg is None and w.game_solar_pm is None
+    assert w.live_time(60.0) == ("", "", None, None)
+
+
+def test_eco_mode_play_button_ocr_fallback():
+    import numpy as np
+    from foumacro.vision.detector import Detector
+    from foumacro.vision.ocr import Line
+    from foumacro.vision.roi import Roi
+
+    class _FakeCfg:
+        def __init__(self, mode):
+            self.mode = mode
+        def get(self, key):
+            return self.mode if key == "performance.mode" else None
+
+    class _FakeOcr:
+        available = True
+        def __init__(self, lines):
+            self.lines = lines
+            self.calls = 0
+        def read(self, img, scale=1.0, quick=False):
+            self.calls += 1
+            return self.lines
+
+    class _FakePoints:
+        def get(self, key):
+            return Roi(0.025, 0.888, 0.225, 0.075)
+
+    class _FakeMatcher:
+        def has(self, name):
+            return False
+
+    class _FakeTail:
+        aura = ""
+        in_menu = False
+
+    frame = np.zeros((1000, 1000, 3), dtype=np.uint8)
+    clock = Clock()
+
+    # Ignored when NOT in Eco mode
+    ocr = _FakeOcr([Line("Play", 100.0, 90.0)])
+    det = Detector(_FakeCfg("balanced"), clock, None, None, _FakePoints(), _FakeMatcher(), ocr, tail=_FakeTail())
+    assert det.find_start(frame) is None and ocr.calls == 0
+
+    # Finds Play button in Eco mode and maps to frame fractions
+    det.cfg.mode = "light"
+    pos = det.find_start(frame)
+    assert pos is not None and ocr.calls == 1
+    assert abs(pos[0] - (100.0 / 1000.0)) < 1e-6
+    assert abs(pos[1] - (0.82 + (90.0 / 180.0) * 0.18)) < 1e-6
+
+    # Rejects non-Play text like "Players"
+    ocr2 = _FakeOcr([Line("Players", 100.0, 90.0)])
+    det2 = Detector(_FakeCfg("light"), clock, None, None, _FakePoints(), _FakeMatcher(), ocr2, tail=_FakeTail())
+    assert det2.find_start(frame) is None
+
+    # Does not fire when already in-game (aura set, not in menu)
+    tail_ingame = _FakeTail()
+    tail_ingame.aura = "Genesis"
+    ocr3 = _FakeOcr([Line("Start", 100.0, 90.0)])
+    det3 = Detector(_FakeCfg("light"), clock, None, None, _FakePoints(), _FakeMatcher(), ocr3, tail=tail_ingame)
+    assert det3.find_start(frame) is None and ocr3.calls == 0
