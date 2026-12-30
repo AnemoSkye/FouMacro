@@ -49,6 +49,12 @@ def parse(line: str) -> list[dict]:
         name = image.get("hoverText") if isinstance(image, dict) else None
         if isinstance(name, str) and name.strip():
             out.append({"kind": "biome", "name": clean_biome(name)})
+        small = data.get("smallImage")
+        tname = small.get("hoverText") if isinstance(small, dict) else None
+        if isinstance(tname, str) and tname.strip():
+            tv = tname.strip()
+            if re.search(r"\b(day|daytime|night|nighttime|dawn|dusk|sunrise|sunset)\b|\b\d{1,2}:\d{2}\b", tv, re.I):
+                out.append({"kind": "time", "name": tv})
         state = data.get("state")
         if isinstance(state, str):
             m = re.match(r'\s*Equipped\s+(?:"(.*)"|(\S+))\s*$', state)
@@ -227,7 +233,7 @@ class LogTail:
             if time.time() - written > OLD_S:
                 self.forget()
                 return []
-            last = {e["kind"]: e for e in events if e["kind"] in ("biome", "aura")}
+            last = {e["kind"]: e for e in events if e["kind"] in ("biome", "aura", "time")}
             return [{**e, "old": True} for e in last.values()]
         return [e for e in events if e["kind"] != "menu"] + (
             [{"kind": "menu", "on": self.in_menu}] if any(e["kind"] in ("menu", "aura") for e in events) else [])

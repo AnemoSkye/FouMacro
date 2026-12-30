@@ -44,6 +44,61 @@ def merchant_in(text: str) -> str | None:
     return m.group(1).title() if m else None
 
 
+_CLOCK_RE = re.compile(r"\b([0-2]?\d)\s*[:.;]\s*([0-5]\d)(?:\s*(am|pm))?\b", re.I)
+_PHASE_RE = re.compile(r"\b(daytime|nighttime|sunrise|sunset|dawn|dusk|day|night)\b", re.I)
+
+
+def parse_game_time(text: str) -> dict | None:
+    """Parse Sol's RNG HUD time text into clock ('HH:MM'), phase, and solar elevation."""
+    raw = (text or "").strip()
+    if not raw:
+        return None
+    # Tolerate O/o as 0 inside digit-ish sequences like "O7:O4"
+    norm = re.sub(r"(?<![A-Za-z])[Oo](?=\d|[:.;])|(?<=\d[:.;])[Oo](?=\d)|(?<=[:.;]\d)[Oo](?![A-Za-z])", "0", raw)
+    m = _CLOCK_RE.search(norm)
+    if m:
+        hh, mm = int(m.group(1)), int(m.group(2))
+        ampm = (m.group(3) or "").lower()
+        if ampm == "pm" and hh < 12:
+            hh += 12
+        elif ampm == "am" and hh == 12:
+            hh = 0
+        if 0 <= hh <= 23 and 0 <= mm <= 59:
+            clock_str = f"{hh:02d}:{mm:02d}"
+            mins = hh * 60 + mm
+            if 330 <= mins < 420:       # 05:30 - 06:59
+                phase = "Sunrise"
+            elif 420 <= mins < 1050:    # 07:00 - 17:29
+                phase = "Daytime"
+            elif 1050 <= mins < 1140:   # 17:30 - 18:59
+                phase = "Sunset"
+            else:
+                phase = "Nighttime"
+            # Continuous unwrapped solar angle: 06:00 -> 0°, 12:00 -> +90°, 18:00 -> 180°, 00:00 -> -90°
+            hours = mins / 60.0
+            is_pm = hours >= 12.0
+            solar_deg = (hours - 6.0) * 15.0 if not is_pm else (18.0 - hours) * 15.0
+            return {
+                "clock": clock_str,
+                "phase": phase,
+                "solar_deg": round(max(-90.0, min(90.0, solar_deg)), 2),
+                "is_pm": is_pm,
+            }
+    pm = _PHASE_RE.search(raw)
+    if pm:
+        word = pm.group(1).lower()
+        if word in ("day", "daytime"):
+            phase = "Daytime"
+        elif word in ("night", "nighttime"):
+            phase = "Nighttime"
+        elif word in ("dawn", "sunrise"):
+            phase = "Sunrise"
+        else:
+            phase = "Sunset"
+        return {"clock": "", "phase": phase, "solar_deg": None, "is_pm": None}
+    return None
+
+
 def alike(a: np.ndarray, b: np.ndarray) -> bool:
     """Two pictures of letters (True where there is ink) that say the same."""
     return float((a != b).sum()) < 0.05 * float((a | b).sum())
@@ -77,6 +132,7 @@ class Detector:
         self._blind = False
         self._times = collections.deque(maxlen=20)
         self._chat_at = self._chat_read_at = 0.0
+        self._time_at = 0.0
         self._chat_seen: np.ndarray | None = None
         self._chat_new_from = 0             # only the rows from here down hold new lines. 0: all of them
         self._chat_last: dict[str, float] = {}
@@ -157,6 +213,10 @@ class Detector:
                 snap.events.append({"kind": "biome", "name": name})
         if running and snap.screen == "in_game" and self.cfg.get("merchant.enabled") and self.cfg.get("merchant.from_chat"):
             snap.events += self._chat(frame)
+        if snap.screen == "in_game" and self.ocr.available and snap.at - self._time_at >= 4.0:
+            ev = self._read_game_time(frame, snap.at)
+            if ev is not None:
+                snap.events.append(ev)
 
     def find_start(self, frame: np.ndarray) -> tuple[float, float] | None:
         """The Start / Play button: your sample if there is one, else its green lettering."""
@@ -190,6 +250,25 @@ class Detector:
             if m and m.score >= score:
                 best, score = name, m.score
         return best
+
+    def _read_game_time(self, frame, now: float) -> dict | None:
+        self._time_at = now
+        try:
+            img = crop(frame, self.points.get("hud.time"))
+            lines = self.ocr.read(img, scale=1.5, quick=True)
+            parsed = parse_game_time(" ".join(ln.text for ln in lines))
+            if parsed is None:
+                return None
+            return {
+                "kind": "time",
+                "name": parsed["phase"],
+                "clock": parsed["clock"],
+                "solar_deg": parsed["solar_deg"],
+                "is_pm": parsed["is_pm"],
+            }
+        except Exception as e:
+            log.debug("Reading game time failed: %s", e)
+            return None
 
     def _chat(self, frame: np.ndarray) -> list[dict]:
         now = self.clock.now()

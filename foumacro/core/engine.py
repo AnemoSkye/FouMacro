@@ -547,6 +547,14 @@ class Engine:
                 log.info("Biome: %s", event["name"].title())
                 self.bus.emit("biome", name=event["name"], wall=wall,
                               running=self.machine.active and not event.get("old"))
+        elif kind == "time":
+            self.world.set_time(
+                event["name"],
+                now,
+                clock=event.get("clock", ""),
+                solar_deg=event.get("solar_deg"),
+                is_pm=event.get("is_pm"),
+            )
         elif kind == "aura":
             if event["name"] != self.world.aura:
                 self.world.aura = event["name"]

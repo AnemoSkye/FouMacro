@@ -10,6 +10,11 @@ class World:
     biome: str = ""
     biome_at: float = 0.0               # clock.now() when it started
     biome_wall: float = 0.0
+    game_time: str = ""                 # e.g. Daytime / Nighttime
+    game_clock: str = ""                # e.g. "07:04" from HUD OCR
+    game_solar_deg: float | None = None
+    game_solar_pm: bool | None = None
+    game_time_at: float = 0.0
     aura: str = ""
     in_menu: bool = False
     place: str = "unknown"              # unknown, spawn or fishing_spot
@@ -27,7 +32,8 @@ class World:
     def left_server(self) -> None:
         """Roblox was closed: what comes next has a biome of its own."""
         with self.lock:
-            self.biome, self.aura = "", ""
+            self.biome, self.aura, self.game_time = "", "", ""
+            self.game_clock, self.game_solar_deg, self.game_solar_pm = "", None, None
 
     def set_biome(self, name: str, now: float, wall: float) -> bool:
         """True when it changed."""
@@ -38,3 +44,30 @@ class World:
             self.recent.insert(0, (wall, name))
             del self.recent[200:]
             return True
+
+    def set_time(
+        self,
+        name: str,
+        now: float,
+        clock: str = "",
+        solar_deg: float | None = None,
+        is_pm: bool | None = None,
+    ) -> bool:
+        """True when Sol's RNG time-of-day or clock changed."""
+        with self.lock:
+            changed = False
+            if name and name != self.game_time:
+                self.game_time = name
+                changed = True
+            if clock and clock != self.game_clock:
+                self.game_clock = clock
+                changed = True
+            if solar_deg is not None and solar_deg != self.game_solar_deg:
+                self.game_solar_deg = solar_deg
+                changed = True
+            if is_pm is not None and is_pm != self.game_solar_pm:
+                self.game_solar_pm = is_pm
+                changed = True
+            if changed:
+                self.game_time_at = now
+            return changed
