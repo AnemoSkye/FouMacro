@@ -1,5 +1,46 @@
 # Changelog
 
+## 1.1.1
+
+### Fixed
+
+| What went wrong | Now |
+| --- | --- |
+| **Strange Controller** looked like it never worked. It often rolls the biome that is already there, and that was counted as a failure. | Rolling the same biome again counts as used. So does the game's full waiting time on the screen. |
+| One misread letter in the inventory made it wait 40 minutes. | It looks four times, accepts a name with a letter or two misread, and says "none left" only after two searches. The wait after that starts at 10 minutes. |
+| It went after the Biome Randomizer and rolled away what that had just made. | The Strange Controller goes first. |
+| **Walks started without their first key.** A menu that was still closing swallowed it, so the whole route was off. That is how it ended up near Jake's shop. | It checks that the scenery moves, presses again if not, and times the walk from the press that worked. |
+| A walk began while the camera was still turning. | It waits until the camera stands still. |
+| A reset that didn't happen went unnoticed, and the next walk started from the wrong place. | It checks that Roblox's menu came up and went away again, and tries up to three times. |
+| **Memory Match**: a step or two beside the stand meant no game. | It feels its way around the stand until the game answers. |
+| Fishing went back and forth forever with a full bag and selling off. | It stops and says why. |
+
+### New look
+
+- One flat, quiet window: a menu, one line that says what is going on, and only the buttons you can use right now
+- **Home** shows the run, what's next, the biomes, what just happened and the item timers in one place. The side panel and the tip bar are gone
+- Plainer words: jobs are **tasks**, and the menu says Home, Tasks, Reports, Settings and Troubleshooting
+- One type scale, more space, and a small **?** where a setting needs explaining
+- **Credits**
+- **A help file** for when something goes wrong: one zip with the log, your settings and the last pictures, small enough for Discord. Your webhook, server
+  link and Discord ID are left out. It's under Troubleshooting > Health check, and it is never sent by itself
+
+CPU and memory use, Eco mode, F1 to F4, search and the health check are all still there.
+
+### Discord
+
+- A biome, a merchant and a disconnect each keep to one message, which changes as things go on
+- One card per run that keeps itself up to date and ends as a summary
+- Items, crafting, quests and getting unstuck come together every 10 minutes
+- Quiet messages arrive without a sound, and Normal no longer gets one
+- A calmer report picture, with the outcome in one sentence above it
+
+### Lighter
+
+- Only the new lines of the chat are read. A busy chat costs about 40% less processor time
+- Memory goes back to Windows when the text reader rests and when you minimise the window
+- On a PC with 8 GB of memory or up to 4 processor cores, the setup guide starts in Eco mode
+
 ## 1.0.1
 
 The first official version.

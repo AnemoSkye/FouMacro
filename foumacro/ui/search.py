@@ -16,7 +16,7 @@ ALSO = {        # what people type for something that is called differently here
     "Get unstuck automatically": "watchdog failsafe stuck freeze", "How hard may it work?": "eco lag fps cpu ram light performance",
     "Strange Controller": "sc cooldown timer", "Biome Randomizer": "br cooldown timer", "For you": "hotkey keybind f1 f2 f3 f4",
     "Move the mouse smoothly": "cursor", "Every hour": "report hourly webhook",
-    "Connect your channel": "webhook url address", "Biomes to keep": "protected exclude skip hold",
+    "Connect your channel": "webhook url address", "Make the help file": "bug report support zip log send problem", "Biomes to keep": "protected exclude skip hold",
 }
 
 

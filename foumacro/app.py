@@ -6,16 +6,18 @@ import sys
 from pathlib import Path
 
 from .alerts.alerts import Alerts
+from .alerts.biomes import pretty
 from .alerts.reporter import Reporter
 from .alerts.webhook import WebhookSender
 from .core import logbuf
+from .core.awake import Awake
 from .core.clock import Clock, fine_timer
 from .core.config import Config, default_home
-from .core.awake import Awake
 from .core.cooldowns import CooldownManager
 from .core.engine import Engine, Services
 from .core.events import EventBus
 from .core.performance import Usage
+from .core.state import State
 from .core.stats import Stats
 from .input.backends import make_backend
 from .input.guard import InputGuard
@@ -26,6 +28,7 @@ from .reconnect.manager import ReconnectManager
 from .reconnect.system import RobloxSystem
 from .routines import all_routines
 from .routines.game import Recovery
+from .routines.items import TOOLS
 from .routines.merchant import Merchant
 from .routines.upkeep import ClipAuras, odds
 from .vision.capture import ScreenFrames, png
@@ -61,7 +64,7 @@ class App:
         self.sender = WebhookSender(self.cfg)
         self.stats = Stats(self.bus, self.clock, self.home, odds)
         self.cooldowns = CooldownManager(self.clock, self.home / "cooldowns.json")
-        self.alerts = Alerts(self.cfg, self.bus, self.sender, self.clock, self.picture)
+        self.alerts = Alerts(self.cfg, self.bus, self.sender, self.clock, self.picture, self.run_status)
         self.reporter = Reporter(self.cfg, self.bus, self.clock, self.stats, self.alerts)
         self.system = RobloxSystem(self.windows)
         self.reconnector = ReconnectManager(self.cfg, self.bus, self.system, self.windows, self.detector, self.points)
@@ -82,7 +85,7 @@ class App:
         return OpenLease() if self.cfg.get("input.dry_run") else WindowLease(self.cfg, self.windows)
 
     def start(self) -> bool:
-        """Every job that is on, from the beginning."""
+        """Every task that is on, from the beginning."""
         return self.engine.restart() or self.engine.start()
 
     def stop(self) -> bool:
@@ -114,6 +117,23 @@ class App:
             return None
         frame = self.detector.frame()
         return None if frame is None else png(frame)
+
+    def run_status(self) -> list[tuple[str, str]]:
+        """How the run is going, for the card on Discord."""
+        e, wall, now = self.engine, self.clock.wall(), self.clock.now()
+        counts = self.stats.totals("Last run")["count"]
+        hours = max(self.stats.running_s("Last run") / 3600, 1 / 12)
+        doing = "Stopped for now" if e.state is State.PAUSED else ": ".join(p for p in (e.phase, e.step_name) if p) or "Starting"
+        out = [("Doing", doing), ("Biome", pretty(e.world.biome) if e.world.biome else "Not known yet")]
+        if counts["Fish caught"]:
+            out.append(("Fish", f"{int(counts['Fish caught']):,} ({counts['Fish caught'] / hours:,.0f} an hour)"))
+        if self.cfg.get("items.sc_br_enabled"):
+            left = {t: self.cooldowns.remaining(t) for t, (on, *_) in TOOLS.items() if self.cfg.get(on)}
+            out.append(("Biome items", "\n".join(f"{t}: " + (f"<t:{int(wall + s)}:R>" if s > 0 else "ready") for t, s in left.items())))
+        nxt = [t for t in e.queue.waiting() if t.due > now]
+        if nxt:
+            out.append(("Up next", f"{nxt[0].title} <t:{int(wall + nxt[0].due - now)}:R>"))
+        return [(n, v) for n, v in out if v]
 
     def open(self) -> None:
         fine_timer()

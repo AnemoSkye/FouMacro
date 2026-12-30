@@ -5,7 +5,6 @@ import re
 from dataclasses import dataclass
 from urllib.parse import parse_qs, urlsplit
 
-
 SOLS_RNG = "15532962292"            # the game's place id, as in its address
 
 

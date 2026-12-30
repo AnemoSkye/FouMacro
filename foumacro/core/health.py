@@ -147,7 +147,7 @@ class Health:
 
     # ---------------------------------------------------------------- how it went
     def worked(self, task: str) -> None:
-        """That job finished properly."""
+        """That task finished properly."""
         with self._lock:
             if self._row.pop(task, 0) or any(i.task == task and not i.outcome for i in self.incidents):
                 self._mark(task, "worked")

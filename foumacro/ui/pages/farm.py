@@ -1,9 +1,10 @@
-"""Farming and items: every job in one list with its switch, and the settings of the one you picked beside it."""
+"""Farming and items: every task in one list with its switch, and the settings of the one you picked beside it."""
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QScrollArea, QStackedWidget, QVBoxLayout, QWidget
 
+from .. import theme
 from ..jobs import BY_KEY
 from ..status import forget_missing
 from ..widgets import MenuRow, button, label
@@ -26,16 +27,16 @@ class Farm(QWidget):
         whole.setContentsMargins(0, 0, 0, 0)
         whole.setSpacing(0)
         side = QWidget()
-        side.setObjectName("jobs")
+        side.setObjectName("tasks")
         side.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
-        side.setFixedWidth(238)
+        side.setFixedWidth(248)
         box = QVBoxLayout(side)
         box.setContentsMargins(12, 14, 12, 8)
         box.setSpacing(6)
         self.find = QLineEdit()
-        self.find.setPlaceholderText("Filter jobs")
+        self.find.setPlaceholderText("Filter tasks")
         self.find.setClearButtonEnabled(True)
-        self.find.setAccessibleName("Filter jobs")
+        self.find.setAccessibleName("Filter tasks")
         self.find.textChanged.connect(self._filter)
         box.addWidget(self.find)
         inner = QWidget()
@@ -45,18 +46,17 @@ class Farm(QWidget):
         self.rows: dict[str, MenuRow] = {}
         self.heads = []
         for head, keys in GROUPS:
-            title = label(head, "faint", 9.5)
-            title.setContentsMargins(10, 9, 0, 3)
+            title = label(head, "faint", theme.SMALL)
+            title.setContentsMargins(10, 14 if self.heads else 6, 0, 3)
             rows.addWidget(title)
             self.heads.append((title, keys))
             for j in (BY_KEY[k] for k in keys):
                 row = MenuRow(j.title, lambda k=j.key: go(f"farm/{k}"), j.switch, lambda on, s=j.switch: self._switch(s, on))
                 if j.part:
-                    row.layout().setContentsMargins(14, 0, 8, 0)
-                row.setProperty("tip", f"{j.what}" + (" The switch turns it on or off, the name opens its settings." if j.switch else ""))
+                    row.layout().setContentsMargins(16, 0, 8, 0)
                 self.rows[j.key] = row
                 rows.addWidget(row)
-        self.none = label("No job goes by that name", "faint", wrap=True)
+        self.none = label("No task goes by that name", "faint", wrap=True)
         self.none.setContentsMargins(10, 8, 0, 0)
         self.none.hide()
         rows.addWidget(self.none)

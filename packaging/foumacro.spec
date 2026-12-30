@@ -12,7 +12,7 @@ quad = tuple([*map(int, VERSION.split(".")), 0, 0, 0][:4])
 info = VSVersionInfo(ffi=FixedFileInfo(filevers=quad, prodvers=quad), kids=[
     StringFileInfo([StringTable("040904B0", [StringStruct(k, v) for k, v in {
         "FileDescription": "FouMacro", "ProductName": "FouMacro", "FileVersion": VERSION, "ProductVersion": VERSION,
-        "OriginalFilename": "FouMacro.exe", "InternalName": "FouMacro", "LegalCopyright": "GPL-3.0, builds on MMacro by Manas"}.items()])]),
+        "OriginalFilename": "FouMacro.exe", "InternalName": "FouMacro", "LegalCopyright": "Founel and contributors, GPL-3.0. See NOTICE"}.items()])]),
     VarFileInfo([VarStruct("Translation", [1033, 1200])])])
 
 a = Analysis(

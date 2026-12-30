@@ -25,9 +25,11 @@ DRIVES = {"STARFALL": "Radiant Star Drive", "HELL": "Infernal Flame Drive", "NUL
 
 SELECTOR, SELECTOR_S = "Biome Selector", 3660.0
 TOOLS = {                       # what the game itself makes you wait, and the setting for it
-    "Biome Randomizer": ("items.br_enabled", "items.br_every_min", 35),
+    # The Controller goes first: it mostly rolls common biomes, and it used to roll away what the Randomizer had just found
     "Strange Controller": ("items.sc_enabled", "items.sc_every_min", 20),
+    "Biome Randomizer": ("items.br_enabled", "items.br_every_min", 35),
 }
+SAME_AGAIN = {"Strange Controller": 3, "Biome Randomizer": 2}   # rolls in a row that may give the biome it already is
 PROOF_S = 15.0                  # the new biome is in Roblox's log well within this
 LEARN_S = 60.0                  # after joining, the time to find out which biome it is
 
@@ -110,20 +112,7 @@ def use_tool(ctx, tool: str) -> str:
                 log.warning("No %s in your inventory", tool)
             else:
                 said = g.press_use(slot, a.pressing)
-                new_biome = lambda: world.biome_at != since and world.biome != biome
-                left = wait_in(said) if has(said, "cooldown", "recharging", "wait", "ready in") else None
-                if left is not None and not new_biome():
-                    g.close_inventory()
-                    a.refused("the game says it is still recharging", left)
-                else:
-                    shut = not g.inventory_up()             # a cutscene takes every window away
-                    g.close_inventory()
-                    if ctx.wait_for(new_biome, PROOF_S, 0.5):
-                        a.used(f"{pretty(biome) if biome else 'unknown'} became {pretty(world.biome)}")
-                    elif shut:
-                        a.used("the game played its cutscene")
-                    else:
-                        a.unproven("the biome did not change")
+                judge(ctx, g, a, tool, said, biome, since)
     except StepFailed as e:                 # not worth stopping the other jobs for: it has its own wait now
         log.warning("%s: %s", tool, e)
         g.clear_the_way()
@@ -132,6 +121,31 @@ def use_tool(ctx, tool: str) -> str:
     if r.outcome == "used":
         engine.bus.emit("count", name=tool, n=1)
     return r.outcome
+
+
+def judge(ctx, g, a, tool: str, said: str, biome: str, since: float) -> None:
+    """Did it work? A new biome proves it, but no new biome proves nothing: the Strange Controller rolls by the natural
+    odds, so about one time in three it lands on the common biome it already is. That used to count as a failure."""
+    world, full = ctx.world, 60.0 * TOOLS[tool][2]
+    new_biome = lambda: world.biome_at != since and world.biome != biome
+    left = wait_in(said) if said else None
+    if said and not new_biome():
+        g.close_inventory()
+        if left is not None and left >= full - 60:      # the first press took, so the second was told to wait
+            a.used("the game started its wait", same=True)
+        else:
+            a.refused("the game says it is still recharging", left)
+        return
+    shut = not g.inventory_up()                         # a cutscene takes every window away
+    g.close_inventory()
+    if ctx.wait_for(new_biome, PROOF_S, 0.5):
+        a.used(f"{pretty(biome) if biome else 'unknown'} became {pretty(world.biome)}")
+    elif shut:
+        a.used("the game played its cutscene")
+    elif g.picked and ctx.engine.cooldowns.record(tool).same < SAME_AGAIN[tool]:
+        a.used(f"it rolled {pretty(biome)} again" if biome else "no new biome", same=True)
+    else:
+        a.unproven("the biome did not change")
 
 
 class BiomeSelector(Routine):

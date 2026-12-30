@@ -1,6 +1,6 @@
 """Reading the game by colour, where a look is quicker and surer than a template.
 
-The colours and thresholds come from MMacro by Manas (GPL-3.0), where they were tuned on the live game.
+The colours and thresholds were tuned on the live game. Where they come from is in NOTICE.
 All functions take RGB arrays and hold no state, so they can be tested on drawn pictures.
 """
 from __future__ import annotations
@@ -110,6 +110,13 @@ def choice(rgb: np.ndarray, colour: str) -> tuple[float, float] | None:
 def lit_button(rgb: np.ndarray) -> bool:
     """White lettering at full brightness: the button is live, not under a dark veil."""
     return rgb.size > 0 and float((rgb.min(-1) > 175).mean()) >= 0.01
+
+
+def use_live(rgb: np.ndarray) -> bool:
+    """The Inventory's Use is bright, so an item is picked. Without one its word is dim; its corner marks never are."""
+    h, w = rgb.shape[:2]
+    mid = rgb[h // 5:h * 4 // 5, w // 5:w * 4 // 5]
+    return mid.size > 0 and int((mid.min(-1) > 200).sum()) > 4
 
 
 def window_title(rgb: np.ndarray) -> bool:

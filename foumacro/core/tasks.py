@@ -14,7 +14,7 @@ from .token import CancelToken
 
 @dataclass
 class Task:
-    """`key` names the job, not the instance: the queue holds at most one task per key."""
+    """`key` names the task, not the instance: the queue holds at most one task per key."""
 
     key: str
     title: str

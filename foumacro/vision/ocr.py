@@ -62,6 +62,20 @@ def is_name(read: str, name: str) -> bool:
     return bool(b) and len(a) == len(b) and sum(x != y for x, y in zip(a, b)) <= (len(b) >= 8)
 
 
+def landed(read: str, name: str) -> bool:
+    """Is `name` what the search box holds? A long name is cut off there, so a good part of it will do."""
+    f = fold(read)
+    return has(read, name) or (len(f) >= 5 and _has(fold(name), f, 0.8))
+
+
+def nearly(read: str, name: str, cutoff: float = 0.75) -> bool:
+    """`name` with a few letters misread. Never for names that differ by a numeral, such as Potion I and II."""
+    if re.search(r"\sI{1,3}$", name):
+        return False
+    a, b = fold(read), fold(name)
+    return abs(len(a) - len(b)) <= 3 and difflib.SequenceMatcher(None, a, b, autojunk=False).ratio() >= cutoff
+
+
 def closest(read: str, names, cutoff: float = 0.82) -> str | None:
     """Which of `names` was read. A numeral must match: I, II and III are different potions."""
     whole = [n for n in names if is_name(read, n)]
@@ -134,6 +148,7 @@ class Ocr:
                 self._engine = None
             finally:
                 self._lock.release()
+            performance.give_back()
 
     def _load(self) -> None:
         import onnxruntime
@@ -143,7 +158,7 @@ class Ocr:
         plain = OrtInferSession._init_sess_opts
 
         def calm(config):
-            """Its threads normally spin between two jobs, which burns processor time to win a few milliseconds."""
+            """Its threads normally spin between two tasks, which burns processor time to win a few milliseconds."""
             opts = plain(config)
             opts.add_session_config_entry("session.intra_op.allow_spinning", "0")
             opts.add_session_config_entry("session.inter_op.allow_spinning", "0")
@@ -168,7 +183,7 @@ class Ocr:
             if self._engine is None or self._threads != performance.mode(self.cfg).threads:
                 self._load()
             self._used_at = time.monotonic()
-            self._engine.text_det.limit_side_len = 320 if quick else 736
+            self._engine.text_det.limit_side_len = max(32, min(320, *img.shape[:2])) if quick else 736
             try:
                 with span("Reading words"):
                     result, _ = self._engine(img, use_cls=False)

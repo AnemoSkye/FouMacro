@@ -15,11 +15,10 @@ from foumacro.app import App  # noqa: E402
 from foumacro.core import performance  # noqa: E402
 from foumacro.core.state import State  # noqa: E402
 from foumacro.core.tasks import Task  # noqa: E402
-from foumacro.ui import tips  # noqa: E402
 from foumacro.ui.jobs import BY_KEY, JOBS, timer_text  # noqa: E402
 from foumacro.ui.main_window import PLACES, MainWindow, make_qt  # noqa: E402
 from foumacro.ui.status import checks, forget_missing, headline, job_status  # noqa: E402
-from foumacro.ui.widgets import Row, Spin  # noqa: E402
+from foumacro.ui.widgets import Row  # noqa: E402
 from foumacro.ui.wizard import STEPS, Wizard  # noqa: E402
 
 from .fakes import LINK, FakeWindows  # noqa: E402
@@ -44,12 +43,11 @@ def routes(win):
 
 
 def test_every_page_and_tab_opens(win):
-    assert list(PLACES) == list(win.pages) == list(win.nav) and len(PLACES) == 5
+    assert list(PLACES) == list(win.pages) == list(win.nav) and len(PLACES) == 6
     for route in routes(win):
         win.go(route)
         assert win.route == route and win.stack.currentWidget() is win.pages[route.partition("/")[0]]
-        assert win.shown.isVisibleTo(win) and win.tips.text.text() == tips.for_page(route)[0]
-    assert set(tips.PAGES) <= set(routes(win)) | set(win.pages)
+        assert win.shown.isVisibleTo(win) and win.nav[route.partition("/")[0]].isChecked()
 
 
 def test_tabs_are_only_made_when_opened_and_remembered(win):
@@ -110,16 +108,31 @@ def test_search_opens_the_page_and_lights_the_line(win):
     assert not win.search.panel.isVisible()
 
 
-def test_the_drawer_opens_from_anywhere_and_is_remembered(win):
-    assert not win.drawer.isVisible()
-    win.status.click()
-    assert win.drawer.isVisible() and win.app.cfg.get("ui.drawer")
-    win.app.bus.emit("item", name="Strange Controller", outcome="used", how="x")
+def test_home_tells_what_just_happened(win):
+    home = win.pages["overview"]
+    assert home.news_section.isHidden()
+    win.app.bus.emit("item", name="Strange Controller", outcome="used", how="Normal became Hell")
     win.app.bus.emit("connection", what="back", why="")
+    win.app.bus.emit("biome", name="WINDY", running=False)
     win.refresh()
-    assert [t for _, t in win.drawer.news] == ["Back in your server", "Strange Controller worked"]
-    win.show_drawer(False)
-    assert not win.drawer.isVisible() and not win.app.cfg.get("ui.drawer")
+    assert [t for _, t in win.news.rows] == ["Back in your server", "Strange Controller: Normal became Hell"]
+    assert not home.news_section.isHidden()
+    win.rebuild()                                   # a new page, the same news, and no second listener
+    win.app.bus.emit("crafted", item="Warp Potion")
+    win.refresh()
+    assert [t for _, t in win.news.rows][:2] == ["Crafted Warp Potion", "Back in your server"]
+
+
+def test_the_credits_name_everyone_with_a_picture(win):
+    from PySide6.QtWidgets import QLabel
+
+    from foumacro.ui.pages.credits import CHANNEL, Portrait
+    win.go("credits")
+    words = " ".join(w.text() for w in win.shown.findChildren(QLabel))
+    for name in ("Founel", "raendakyato", "Prae", "yuzuteio", "AnemoSkye", "anemoskye", "Yukina", "Mostly", "Inspired by ManasSols"):
+        assert name in words
+    faces = win.shown.findChildren(Portrait)
+    assert len(faces) == 3 and all(not f.whole.isNull() for f in faces) and CHANNEL.endswith("@ManasSols")
 
 
 def test_eco_mode_is_one_switch_and_slows_the_window_down(win):
@@ -257,13 +270,16 @@ def test_the_header_talks_plainly(win):
     assert headline(win.app)[0] == "Terminated"
 
 
-def test_the_tip_bar_explains_what_is_tabbed_to(win):
+def test_the_question_mark_explains_a_setting(win):
+    from PySide6.QtWidgets import QToolTip
+
+    from foumacro.ui.widgets import About
     win.go("farm/afk")
-    spin = win.shown.findChildren(Spin)[0]
-    win.tips._tabbed(None, spin)
-    assert win.tips.head.text() == "About this" and "5 minutes" in win.tips.text.text()
-    win.tips.about("")
-    assert win.tips.head.text() == "Tip"
+    mark = win.shown.findChildren(About)[0]
+    assert "5 minutes" in mark.text_ and mark.accessibleDescription() == mark.text_
+    mark.click()
+    assert "5 minutes" in QToolTip.text()
+    QToolTip.hideText()
 
 
 def test_nothing_in_the_header_is_cut_off(win):
@@ -271,27 +287,33 @@ def test_nothing_in_the_header_is_cut_off(win):
     for key in routes(win):
         win.go(key)
         qt.processEvents()
-        for b in win.run_buttons.values():
+        for b in (b for b in win.run_buttons.values() if b.isVisible()):
             assert b.height() >= b.sizeHint().height() and b.width() >= b.sizeHint().width(), key
 
 
-def test_the_header_fits_the_smallest_window(win):
-    win.app.engine.world.set_biome("THE RADIANT FOREST", 1, 1)
+def test_the_top_line_fits_the_smallest_window(win):
+    e = win.app.engine
+    e.world.set_biome("THE RADIANT FOREST", 1, 1)
+    win.app.windows = e.services.windows = FakeWindows()
+    e.start(threaded=False)
+    e.step()
+    e.pause()
     win.resize(win.minimumSize())
-    for route in ("overview", "farm/fishing"):
-        win.go(route)
-        make_qt().processEvents()
-        parts = [*win.run_buttons.values(), win.search, win.status]
-        boxes = [w.geometry() for w in parts]
-        assert not any(a.intersects(b) for i, a in enumerate(boxes) for b in boxes[:i]), route
-        assert all(win.sky.rect().contains(b) for b in boxes)
+    make_qt().processEvents()
+    win.refresh()
+    make_qt().processEvents()
+    boxes = [w.geometry() for w in (*[b for b in win.run_buttons.values() if b.isVisible()], win.biome, win.dot, win.head)]
+    assert not any(a.intersects(b) for i, a in enumerate(boxes) for b in boxes[:i])
+    assert all(win.strip.rect().contains(b) for b in boxes) and win.head.width() > 150
+    win.detail.show_text("a very long line " * 20)
+    assert win.detail.text().endswith("…") and win.detail.toolTip() == "a very long line " * 20
 
 
 def test_quick_biome_choices(win):
     win.go("reports/discord")
     page, cfg = win.shown, win.app.cfg
     page.quick["Rare biomes only"].click()
-    assert win.app.alerts.mode("GLITCHED") == "ids" and win.app.alerts.mode("WINDY") == "off"
+    assert win.app.alerts.mode("NORMAL") == "off" and win.app.alerts.mode("GLITCHED") == "ids" and win.app.alerts.mode("WINDY") == "off"
     page.modes["WINDY"].pick("post")
     assert win.app.alerts.mode("WINDY") == "post" and not page.quick["Rare biomes only"].isChecked()
     page.quick["Every biome"].click()
@@ -300,17 +322,17 @@ def test_quick_biome_choices(win):
 
 def test_run_buttons_follow_the_state(win):
     e, b = win.app.engine, win.run_buttons
-    usable = lambda: [n for n, w in b.items() if w.isEnabled()]
+    usable = lambda: [n for n, w in b.items() if not w.isHidden()]
     win.refresh()
-    assert [w.text() for w in b.values()] == ["Start   F1", "Stop   F2", "Continue   F3", "Terminate   F4"]
+    assert [w.text() for w in b.values()] == ["Terminate   F4", "Start   F1", "Stop   F2", "Continue   F3"]
     assert usable() == ["start"]
     win.app.windows = win.app.engine.services.windows = FakeWindows()
     e.start(threaded=False)
     e.step()
     win.refresh()
-    assert usable() == ["stop", "kill"]
+    assert usable() == ["kill", "stop"]
     b["stop"].click()
-    assert e.state is State.PAUSED and usable() == ["start", "resume", "kill"]
+    assert e.state is State.PAUSED and usable() == ["kill", "resume"]
     b["resume"].click()
     assert e.state is State.RUNNING
     b["kill"].click()
@@ -428,7 +450,7 @@ def test_minimised_it_stops_drawing_and_comes_back(win):
     assert win.timer.isActive()
     win.showMinimized()
     make_qt().processEvents()
-    assert not win.timer.isActive() and not win.tips.look.isActive()
+    assert not win.timer.isActive()
     win.showNormal()
     make_qt().processEvents()
     assert win.timer.isActive()
@@ -456,3 +478,16 @@ def test_a_friends_settings_and_setups(win, tmp_path, monkeypatch):
     monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a, **k: (str(f), ""))
     page.open_file()
     assert win.app.cfg.get("fishing.enabled") and win.route == "profiles/setups" and win.shown is not page
+
+
+def test_the_help_file_is_one_button(win, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog
+    win.go("diagnostics/health")
+    page, out = win.shown, tmp_path / "help.zip"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(out), ""))
+    page._help()
+    assert out.stat().st_size > 500 and "turn on Record what it does" in page.helped.text()
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(tmp_path / "no such folder" / "x.zip"), ""))
+    page._help()
+    assert page.helped.text().startswith("Not saved")
+    assert "diagnostics/health" in [e.route for e in win.search.hits("bug report")]

@@ -113,12 +113,14 @@ class MemoryMatch(Routine):
         g.go("memory", bool(ctx.cfg.get("fishing.vip")))
         ctx.step("Opening Memory Match")
         label = lambda: g.read("memory.start", 2)
-        for _ in range(3):
+        up = lambda: has(label(), "start memory", "available")
+        for _ in range(2):
             g.interact()
-            if ctx.wait_for(lambda: has(label(), "start memory", "available"), 4, 0.4):
+            if ctx.wait_for(up, 3, 0.4):
                 break
         else:
-            raise StepFailed("The Memory Match window did not open. The walk may have missed the stand")
+            if not g.feel_for(up):
+                raise StepFailed("The Memory Match stand wasn't where the walk ended")
         text = label()
         if not has(text, "start memory"):
             self.wait_s = wait_left(text) or 3600.0

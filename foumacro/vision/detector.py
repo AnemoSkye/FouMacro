@@ -17,6 +17,7 @@ from .robloxlog import LogTail
 log = logging.getLogger("foumacro.vision")
 GONE_S = 12.0           # no window this long: closed, not just redrawing
 HUNG_S = 120.0
+CHAT_MARGIN = 10         # rows above a new line that are read with it
 CHAT_AGAIN_S = 45.0      # the chat is read again after this long even if it looks the same
 MERCHANTS = ("Mari", "Jester", "Rin")
 _ARRIVED = re.compile(r"(?<![a-z])(mari|jester|rin)\W*(?:has\W*)?ar+iv")
@@ -43,6 +44,28 @@ def merchant_in(text: str) -> str | None:
     return m.group(1).title() if m else None
 
 
+def alike(a: np.ndarray, b: np.ndarray) -> bool:
+    """Two pictures of letters (True where there is ink) that say the same."""
+    return float((a != b).sum()) < 0.05 * float((a | b).sum())
+
+
+def new_from(old: np.ndarray, new: np.ndarray) -> int:
+    """From which row on `new` says something that `old` didn't: lines were added at the bottom, and may have pushed the others up.
+    0 if that isn't what happened, so all of it has to be read."""
+    high = len(old)
+    rows = np.flatnonzero(old.any(1))
+    if not len(rows):
+        return 0
+    end = int(rows[-1]) + 1                                 # below this there was still room
+    if end < high - 12 and alike(old[:end], new[:end]):
+        return end
+    a, b = old.sum(1).astype(np.float32), new.sum(1).astype(np.float32)         # the rows' ink alone rules nearly everything out
+    up = min(range(12, end * 2 // 3), key=lambda d: float(np.abs(a[d:end] - b[:end - d]).mean()), default=0)
+    if not up or not old[up:end].any():
+        return 0
+    return end - up if float((old[up:end] != new[:end - up]).sum()) < 0.12 * float((old[up:end] | new[:end - up]).sum()) else 0
+
+
 class Detector:
     def __init__(self, cfg, clock, windows, frames, points, matcher, ocr, tail: LogTail | None = None, cache=None):
         self.cfg, self.clock = cfg, clock
@@ -55,6 +78,7 @@ class Detector:
         self._times = collections.deque(maxlen=20)
         self._chat_at = self._chat_read_at = 0.0
         self._chat_seen: np.ndarray | None = None
+        self._chat_new_from = 0             # only the rows from here down hold new lines. 0: all of them
         self._chat_last: dict[str, float] = {}
         self._disconnect_looks = 0
         self.last = Snapshot()
@@ -176,6 +200,8 @@ class Detector:
         if not self._chat_is_new(img, now):
             return []
         out = []
+        if self._chat_new_from:                             # the older lines were read before
+            img = img[self._chat_new_from:]
         for line in self.ocr.read(img, quick=True)[-4:]:
             who = merchant_in(line.text)
             if who and now - self._chat_last.get(who, -1e9) > 180:
@@ -190,10 +216,14 @@ class Detector:
             self._chat_seen = None
             return False                                    # nothing written there
         old, self._chat_seen = self._chat_seen, ink
-        same = (old is not None and old.shape == ink.shape
-                and float((old != ink).sum()) < 0.05 * float((old | ink).sum()))
-        if same and now - self._chat_read_at < CHAT_AGAIN_S:
-            return False
+        known, self._chat_new_from = old is not None and old.shape == ink.shape, 0
+        if now - self._chat_read_at < CHAT_AGAIN_S:
+            if known and alike(old, ink):
+                return False
+            row = new_from(old, ink) if known else 0
+            if row:                                         # only the lines at the bottom are new
+                self._chat_new_from = max(0, row - CHAT_MARGIN)
+                return True                                 # the 45 seconds go on: the whole chat still gets its turn
         self._chat_read_at = now
         return True
 

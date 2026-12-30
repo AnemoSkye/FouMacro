@@ -1,4 +1,4 @@
-"""The Settings page: everything that is not about one job."""
+"""The Settings page: everything that is not about one task."""
 from __future__ import annotations
 
 import json
@@ -12,8 +12,8 @@ from ...core import performance
 from ...core.profiler import PROFILER
 from ..widgets import Bound, Choice, Combo, KeyButton, Page, Section, button, clear, label
 
-HOTKEYS = [("start", "Start", "Every job you turned on, from the beginning"), ("stop", "Stop", "Halts at once and lets go of all keys"),
-           ("resume", "Continue", "Carries on after a stop"), ("kill", "Terminate", "Ends the run and clears the list of waiting jobs")]
+HOTKEYS = [("start", "Start", "Every task you turned on, from the beginning"), ("stop", "Stop", "Halts at once and lets go of all keys"),
+           ("resume", "Continue", "Carries on after a stop"), ("kill", "Terminate", "Ends the run and clears the list of waiting tasks")]
 
 
 class General(Page):
@@ -25,7 +25,7 @@ class General(Page):
                   tip="A safe way to look around first. Turn it off when you want FouMacro to actually play.")
         first.row("Setup guide", "The five steps you saw the first time", button("Open", setup))
         first.row("Record what it does", "Keeps small pictures of the last five minutes in your settings folder", b.switch("record"),
-                  tip="Useful when a job goes wrong: the pictures show the exact step. They stay on this PC and only show Roblox.")
+                  tip="Useful when a task goes wrong: the pictures show the exact step. They stay on this PC and only show Roblox.")
         self.add(first)
         pc = Section("When you use the PC at the same time")
         pc.row("If Roblox is behind another window", "", b.combo("input.focus", [
@@ -42,14 +42,14 @@ class General(Page):
         slow.row("Move the mouse smoothly", "It glides like a hand would. Off is a little quicker", b.switch("input.smooth_cursor"))
         self.add(slow)
         more = Section("Advanced")
-        more.row("Follow the biome", "For the sky, your messages, the stats and every job that waits for a biome", b.switch("biome_watch.enabled"))
+        more.row("Follow the biome", "For the sky, your messages, the stats and every task that waits for a biome", b.switch("biome_watch.enabled"))
         more.row("Read the biome from", "", b.combo("vision.biome_source", [
             ("log", "Roblox's log (recommended)"), ("template", "My own pictures"), ("both", "Both")], 230),
             tip="The log also works while Roblox is behind other windows. Pictures need names like biome_sand_storm.png.")
         more.row("Answer characters with the keyboard", "Needs UI Navigation turned on in Roblox", b.switch("input.ui_navigation"),
                  tip="Only worth trying if clicks on what a character says keep missing.")
         self.add(more)
-        self.add(label(f"FouMacro {__version__}. Free software under the GPL 3.0, built on MMacro by Manas.", "faint", 9.75, wrap=True))
+        self.add(label(f"FouMacro {__version__}. Free software under the GPL 3.0.", "faint", 9.75, wrap=True))
         self.end()
 
 
@@ -90,6 +90,7 @@ class Performance(Page):
             row.addWidget(c, 1)
         pick.add(row, 8)
         self.add(pick)
+        self.advice = self.add(label("", "dim", wrap=True))
         now = Section("What it uses right now")
         self.rows = {}
         for key, title, hint in (("cpu", "Processor", "Out of 100%, the same way Task Manager counts"),
@@ -123,6 +124,9 @@ class Performance(Page):
         mode, use, snap = performance.mode(self.app.cfg), self.app.usage.look(), self.app.detector.last
         for key, c in self.choices.items():
             c.setChecked(key == mode.key)
+        small = "" if mode.key == "light" else performance.small_pc()
+        self.advice.setVisible(bool(small))
+        self.advice.setText(f"{small}. Eco leaves more of it for Roblox, and fishing stays just as quick." if small else "")
         every = mode.scan_s if self.app.engine.machine.active else performance.PASSIVE_S
         self.rows["cpu"].setText(f"{use.cpu:.1f}%")
         self.rows["memory"].setText(f"{use.memory_mb:.0f} MB")
@@ -149,7 +153,7 @@ class Keys(Page):
         self.add(s)
         g = Section("In the game", "Only change these if you changed them in Roblox.")
         g.row("Talk to someone", "", self._key("input.interact_key"))
-        g.row("UI Navigation", "Only used when you turned on keyboard answers under Profiles, General", self._key("input.nav_key"))
+        g.row("UI Navigation", "Only used when you turned on keyboard answers under Settings, General", self._key("input.nav_key"))
         self.add(g)
         self.end()
 
@@ -167,7 +171,7 @@ class Share(Page):
     def __init__(self, app):
         super().__init__("Profiles", "Keep different setups for different days, or pass yours on to a friend.")
         self.app, self.cfg = app, app.cfg
-        s = Section("Your setups", "A setup holds every job and its settings. Your server link, webhook and keys are not part of it.")
+        s = Section("Your setups", "A setup holds every task and its settings. Your server link, webhook and keys are not part of it.")
         self.pick = Combo([])
         self.pick.setMinimumWidth(220)
         line = QHBoxLayout()

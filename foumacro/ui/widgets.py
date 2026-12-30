@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import time
+from html import escape
 
 from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QKeySequence, QPainter, QPen, QPolygonF
@@ -18,6 +19,7 @@ from PySide6.QtWidgets import (
     QScrollArea,
     QSizePolicy,
     QSpinBox,
+    QToolTip,
     QVBoxLayout,
     QWidget,
 )
@@ -31,7 +33,7 @@ def label(text: str = "", role: str = "", size: float | None = None, bold: bool 
     if role:
         w.setProperty("role", role)
     if size or bold:
-        w.setFont(theme.ui_font(size or 10.5, QFont.Weight.DemiBold if bold else QFont.Weight.Normal))
+        w.setFont(theme.ui_font(size or theme.BODY, QFont.Weight.DemiBold if bold else QFont.Weight.Normal))
     w.setWordWrap(wrap)
     w.setTextFormat(Qt.TextFormat.PlainText)
     return w
@@ -88,9 +90,9 @@ class NavButton(QPushButton):
             p = QPainter(self)
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(theme.MOON))
-            x = (self.width() + self.fontMetrics().horizontalAdvance(self.text())) / 2 + 6
-            p.drawEllipse(QPointF(x, self.height() / 2 - 7), 2.6, 2.6)
+            p.setBrush(QColor(theme.ACCENT))
+            x = (self.width() + self.fontMetrics().horizontalAdvance(self.text())) / 2 + 5
+            p.drawEllipse(QPointF(x, self.height() / 2 - 6), 2.4, 2.4)
 
 
 class Switch(QAbstractButton):
@@ -114,11 +116,11 @@ class Switch(QAbstractButton):
         p.scale(self.width() / 46, self.height() / 28)
         on = self.isChecked()
         p.setOpacity(1 if self.isEnabled() else 0.4)
-        p.setPen(QPen(QColor(theme.MOON if on else theme.FAINT), 1.4))
-        p.setBrush(QColor(theme.MOON if on else theme.FIELD))
+        p.setPen(QPen(QColor(theme.ACCENT if on else theme.EDGE), 1.4))
+        p.setBrush(QColor(theme.ACCENT if on else theme.PANEL))
         p.drawRoundedRect(QRectF(3, 4, 40, 20), 10, 10)
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor("#1b1f30" if on else theme.DIM))
+        p.setBrush(QColor(theme.INK if on else theme.DIM))
         p.drawEllipse(QRectF(26 if on else 6, 7, 14, 14))
         if self.hasFocus():
             p.setPen(QPen(QColor("#ffffff"), 1.2))
@@ -127,7 +129,7 @@ class Switch(QAbstractButton):
 
 
 class MenuRow(QWidget):
-    """A line of the menu on the left: the name opens the page, the switch turns the job on or off."""
+    """A line of the menu on the left: the name opens the page, the switch turns the task on or off."""
 
     def __init__(self, title: str, on_click, switch_key: str = "", on_switch=None):
         super().__init__()
@@ -216,7 +218,7 @@ class DSpin(_NoWheel, QDoubleSpinBox):
 
 
 class Section(QWidget):
-    """A titled group of rows on a pane of glass."""
+    """A titled group of rows. Space and the title hold it together, there is no box around it."""
 
     def __init__(self, title: str = "", hint: str = "", right: QWidget | None = None):
         super().__init__()
@@ -224,13 +226,13 @@ class Section(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.name = title
         self.box = QVBoxLayout(self)
-        self.box.setContentsMargins(20, 15 if title else 7, 20, 15 if title else 7)
+        self.box.setContentsMargins(0, 0, 0, 0)
         self.box.setSpacing(0)
-        self._rows = 0
+        self._rows, self._other = 0, False      # rows so far, and whether something else came before them
         if title:
             top = QHBoxLayout()
-            top.setContentsMargins(0, 0, 0, 3)
-            top.addWidget(label(title, size=13, bold=True))
+            top.setContentsMargins(0, 0, 0, 2)
+            top.addWidget(label(title, size=theme.HEAD, bold=True))
             top.addStretch(1)
             if right:
                 top.addWidget(right)
@@ -241,6 +243,7 @@ class Section(QWidget):
             self.box.addWidget(h)
 
     def add(self, w: QWidget | QLayout, gap: int = 0) -> None:
+        self._other = True
         if gap:
             self.box.addSpacing(gap)
         if isinstance(w, QHBoxLayout) and w.spacing() <= 0:     # it would take the section's own spacing, which is none
@@ -248,7 +251,9 @@ class Section(QWidget):
         self.box.addLayout(w) if isinstance(w, QLayout) else self.box.addWidget(w)
 
     def row(self, title: str, hint: str = "", *controls: QWidget, tip: str = "") -> "Row":
-        if self._rows:
+        if not self._rows and self._other:
+            self.box.addSpacing(10)
+        if self._rows or self.name:
             self.box.addWidget(rule())
         self._rows += 1
         r = Row(title, hint, *controls, tip=tip)
@@ -259,12 +264,39 @@ class Section(QWidget):
 def rule() -> QFrame:
     f = QFrame()
     f.setFixedHeight(1)
-    f.setStyleSheet(f"background: {theme.mix(theme.PANEL, theme.LINE, 0.55)}; border: 0;")
+    f.setStyleSheet(f"background: {theme.mix(theme.GROUND, theme.LINE, 0.75)}; border: 0;")
     return f
 
 
+class About(QPushButton):
+    """A question mark that explains the setting beside it, when pointed at, tabbed to or clicked."""
+
+    def __init__(self, text: str, name: str = ""):
+        super().__init__("?")
+        self.text_ = text
+        self.setProperty("role", "about")
+        self.setProperty("tip", text)
+        self.setAccessibleName(f"About {name}" if name else "What this is")
+        self.setAccessibleDescription(text)
+        self.setFixedSize(16, 16)
+        self.setCursor(Qt.CursorShape.WhatsThisCursor)
+        self.clicked.connect(lambda *_: self.explain())
+
+    def explain(self) -> None:
+        show_tip(self, self.text_)
+
+    def enterEvent(self, e) -> None:
+        super().enterEvent(e)
+        self.explain()
+
+
+def show_tip(w: QWidget, text: str) -> None:
+    """The words in a small box under the widget, broken into lines that are easy to read."""
+    QToolTip.showText(w.mapToGlobal(w.rect().bottomLeft()), f"<div style='width: 300px'>{escape(text)}</div>", w, w.rect(), 20000)
+
+
 class Row(QWidget):
-    """A setting: what it is, one line about it, and its control. `tip` shows in the tip bar while it is pointed at."""
+    """A setting: what it is, one line about it, and its control. `tip` is behind the small question mark."""
 
     def __init__(self, title: str, hint: str = "", *controls: QWidget, tip: str = ""):
         super().__init__()
@@ -275,9 +307,18 @@ class Row(QWidget):
         box.setSpacing(12)
         words = QVBoxLayout()
         words.setSpacing(3)
-        self.title = label(title, wrap=True)
-        words.addWidget(self.title)
-        self.hint = label(hint, "dim", 9.75, wrap=True)
+        self.title = label(title, wrap=not tip)
+        self.about = About(tip, title) if tip else None
+        if tip:
+            line = QHBoxLayout()
+            line.setSpacing(8)
+            line.addWidget(self.title)
+            line.addWidget(self.about, 0, Qt.AlignmentFlag.AlignVCenter)
+            line.addStretch(1)
+            words.addLayout(line)
+        else:
+            words.addWidget(self.title)
+        self.hint = label(hint, "dim", theme.SMALL, wrap=True)
         if not hint:                    # never setVisible(True) here: without a parent it would open as a window
             self.hint.hide()
         words.addWidget(self.hint)
@@ -295,11 +336,11 @@ class Row(QWidget):
         restyle(self.hint, role)
 
 
-PILLS = {"good": theme.GOOD, "warn": theme.WARN, "bad": theme.BAD, "on": theme.MOON, "off": theme.FAINT}
+PILLS = {"good": theme.GOOD, "warn": theme.WARN, "bad": theme.BAD, "on": theme.ACCENT, "off": theme.DIM}
 
 
 class Pill(QLabel):
-    """A short status in a rounded frame. The dot and the words both say it, so it doesn't depend on colour alone."""
+    """A short status. The words say it, the colour only helps."""
 
     def __init__(self, text: str = "", role: str = "off"):
         super().__init__()
@@ -314,9 +355,8 @@ class Pill(QLabel):
             return
         self._now = (text, role)
         c = PILLS[role]
-        self.setText(f"●  {text}")
-        self.setStyleSheet(f"color: {c}; background: {theme.mix(theme.FIELD, c, 0.13)}; border: 1px solid "
-                           f"{theme.mix(theme.FIELD, c, 0.5)}; border-radius: 11px; padding: 2px 10px;")
+        self.setText(text)
+        self.setStyleSheet(f"color: {c};")
         self.adjustSize()
 
 
@@ -337,7 +377,7 @@ class Mark(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         ring = QRectF(2, 2, 20, 20)
-        ink = QPen(QColor("#1b1f30"), 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+        ink = QPen(QColor(theme.INK), 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
         if self.state == "todo":
             p.setPen(QPen(QColor(theme.FAINT), 1.6))
             p.drawEllipse(ring)
@@ -363,7 +403,7 @@ class Note(QWidget):
         box = QHBoxLayout(self)
         box.setContentsMargins(14, 11, 14, 11)
         box.setSpacing(12)
-        box.addWidget(label(title, "moon", bold=True), 0, Qt.AlignmentFlag.AlignTop)
+        box.addWidget(label(title, "accent", bold=True), 0, Qt.AlignmentFlag.AlignTop)
         self.text = label(text, wrap=True)
         box.addWidget(self.text, 1)
 
@@ -381,7 +421,7 @@ class Choice(QPushButton):
         box = QVBoxLayout(self)
         box.setContentsMargins(16, 13, 16, 14)
         box.setSpacing(4)
-        for w in (label(title, size=12, bold=True, wrap=True), label(about, "dim", 9.75, wrap=True)):
+        for w in (label(title, size=11.5, bold=True, wrap=True), label(about, "dim", theme.SMALL, wrap=True)):
             w.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
             box.addWidget(w)
         box.addStretch(1)
@@ -550,7 +590,7 @@ class Tabs(QWidget):
 class Page(QScrollArea):
     """A scrolling page. `line` says in one sentence what it is for."""
 
-    WIDE = 1090
+    WIDE = 960
 
     def __init__(self, title: str = "", line: str = ""):
         super().__init__()
@@ -560,18 +600,19 @@ class Page(QScrollArea):
         body.setObjectName("page")
         self.setWidget(body)
         outer = QHBoxLayout(body)                   # one column, in line with the header, never wider than is easy to read
-        outer.setContentsMargins(30, 24, 30, 30)
+        outer.setContentsMargins(32, 26, 32, 36)
         inner = QWidget()
         inner.setMaximumWidth(self.WIDE)
         outer.addWidget(inner, 1000)
         outer.addStretch(1)
         self.box = QVBoxLayout(inner)
         self.box.setContentsMargins(0, 0, 0, 0)
-        self.box.setSpacing(18)
+        self.box.setSpacing(32)
         if title:
             head = QVBoxLayout()
             head.setSpacing(3)
-            head.addWidget(label(title, size=18, bold=True))
+            self.heading = label(title, size=theme.TITLE, bold=True)
+            head.addWidget(self.heading)
             if line:
                 head.addWidget(label(line, "dim", wrap=True))
             self.box.addLayout(head)

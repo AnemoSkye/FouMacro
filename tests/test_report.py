@@ -42,7 +42,7 @@ def test_items_trouble_and_auras_are_added_up():
     assert r.items["Strange Controller"] == {"used": 1, "unproven": 1} and len(r.item_times) == 2
     assert (r.lost, r.back, r.causes, r.auras[0]) == (1, 1, {"menu open": 1}, (90000, "B"))
     text = dict(words(r))
-    assert text["🎲 Strange Controller"] == "1 worked, 1 didn't"
+    assert text["Strange Controller"] == "1 worked, 1 didn't"
 
 
 def test_nothing_happened_is_an_empty_report():
@@ -65,6 +65,7 @@ def setup(rig, **cfg):
     r = rig()
     r.cfg.set("alerts.enabled", True)
     r.cfg.set("alerts.webhook", HOOK)
+    r.cfg.set("alerts.events.run", False)
     for k, v in cfg.items():
         r.cfg.set(f"alerts.{k}", v)
     stats, box = Stats(r.bus, r.clock, None), Box()
@@ -84,10 +85,10 @@ def test_the_report_goes_out_every_hour_with_its_picture(rig):
     assert len(reports) == 2
     payload, picture = reports[0]
     assert picture.startswith(b"\x89PNG") and payload["embeds"][0]["image"]["url"] == "attachment://report.png"
-    fields = {f["name"]: f["value"] for f in payload["embeds"][0]["fields"]}
-    assert fields["🎣 Fish"].startswith("120") and "Starfall" in fields["🌌 Biomes"]
+    assert "120 fish" in payload["embeds"][0]["description"] and "fields" not in payload["embeds"][0]      # the picture says the rest
+    assert payload["flags"] == 1 << 12
     assert [p["embeds"][0]["title"] for p, _ in box.out if "fish in" in p["embeds"][0]["title"]] == [
-        "🎣 50 fish in this run", "🎣 100 fish in this run", "🎣 250 fish in this run"]
+        "50 fish in this run", "100 fish in this run", "250 fish in this run"]
 
 
 def test_a_last_report_when_the_run_ends_but_not_after_a_minute(rig):
@@ -100,6 +101,7 @@ def test_a_last_report_when_the_run_ends_but_not_after_a_minute(rig):
     r.clock.advance(1500)
     r.bus.emit("run", what="killed")
     assert len(box.out) == 1 and "Last report" in box.out[0][0]["embeds"][0]["title"] and box.out[0][1] is None
+    assert box.out[0][0]["embeds"][0]["fields"]                 # without the picture, the numbers come as text
 
 
 def test_no_report_when_it_is_off(rig):

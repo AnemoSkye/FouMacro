@@ -45,6 +45,7 @@ class Hub(QWidget):
     def make(self, key: str) -> QWidget:
         if key not in self.made:
             self.made[key] = self.tabs[key].make()
+            self.made[key].heading.hide()               # the tab above it already says so
             self.stack.addWidget(self.made[key])
         return self.made[key]
 

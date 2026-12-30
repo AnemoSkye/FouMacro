@@ -37,6 +37,7 @@ class Record:
     outcome: str = ""           # used, unproven, refused, missing or pressed (nobody came back to say)
     how: str = ""
     misses: int = 0             # tries in a row without proof
+    same: int = 0               # uses in a row after which the biome stayed what it was
     uses: int = 0
 
 
@@ -52,15 +53,17 @@ class Attempt:
         self.pressed = True
         self.manager._note_press(self)
 
-    def used(self, how: str) -> None:
-        self.manager._settle(self, "used", how)
+    def used(self, how: str, same: bool = False) -> None:
+        """`same`: it was pressed, and the biome stayed what it was."""
+        self.manager._settle(self, "used", how, same=same)
 
     def refused(self, how: str, wait_s: float | None = None) -> None:
         """The game said no. `wait_s` is what it said is left, if it did."""
         self.manager._settle(self, "refused", how, wait_s)
 
     def missing(self) -> None:
-        self.manager._settle(self, "missing", "none in the inventory", 2 * self.cooldown_s)
+        """Not found. One look can be wrong, so it looks again in 10 minutes, then less and less often."""
+        self.manager._settle(self, "missing", "none in the inventory")
 
     def unproven(self, how: str) -> None:
         self.manager._settle(self, "unproven", how)
@@ -123,7 +126,7 @@ class CooldownManager:
             r.pressed_at, r.ready_at, r.outcome, r.how = now, now + self.floor_s, "pressed", ""
             self._save()
 
-    def _settle(self, a: Attempt, outcome: str, how: str, wait_s: float | None = None) -> None:
+    def _settle(self, a: Attempt, outcome: str, how: str, wait_s: float | None = None, same: bool = False) -> None:
         with self._lock:
             if a.settled:
                 return
@@ -132,17 +135,19 @@ class CooldownManager:
             r.outcome, r.how = outcome, how[:120]
             if outcome == "used":
                 r.used_at, r.misses, r.uses = r.pressed_at or now, 0, r.uses + 1
+                r.same = r.same + 1 if same else 0
                 r.ready_at = r.used_at + a.cooldown_s
             else:
-                r.misses = 0 if outcome == "missing" else r.misses + 1
-                wait = min(self.floor_s * 2 ** (r.misses - 1), a.cooldown_s) if wait_s is None else wait_s
+                r.misses += 1
+                first = self.floor_s * (2 if outcome == "missing" else 1)
+                wait = min(first * 2 ** (r.misses - 1), a.cooldown_s) if wait_s is None else wait_s
                 r.ready_at = now + max(wait, self.floor_s)
             self._save()
         log.info("%s: %s (%s). Next try in %d min", a.key, outcome, how, round((r.ready_at - now) / 60))
 
     # ---------------------------------------------------------------- by hand
     def clear(self, key: str | None = None) -> None:
-        """Forget the waits. Only ever done by the person, on the Farming page."""
+        """Forget the waits. Only ever done by the person, on the Tasks page."""
         with self._lock:
             self._unknown_until = 0.0
             for k in [key] if key else list(self._rows):

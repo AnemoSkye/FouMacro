@@ -18,24 +18,34 @@ GOLD, CALM = 0xE3B04B, 0x6076D2
 def words(r: Report) -> list[tuple[str, str]]:
     """The report as Discord fields, for whoever can't see the picture."""
     from .report_card import span_text
-    out = [("⏱️ Working", f"{span_text(r.running_s)} ({r.uptime:.0%})")]
+    out = [("Working", f"{span_text(r.running_s)} ({r.uptime:.0%})")]
     if r.fish:
-        out.append(("🎣 Fish", f"{r.fish:,}" + (f" ({r.fish_an_hour:,.0f} an hour)" if r.fish_an_hour else "")))
+        out.append(("Fish", f"{r.fish:,}" + (f" ({r.fish_an_hour:,.0f} an hour)" if r.fish_an_hour else "")))
     if r.biome_s:
         top = sorted(r.biome_s.items(), key=lambda q: -q[1])
-        out.append(("🌌 Biomes", "\n".join(f"{pretty(b)}, {span_text(s)}" for b, s in top[:6])))
+        out.append(("Biomes", "\n".join(f"{pretty(b)}, {span_text(s)}" for b, s in top[:6])))
     for tool, c in sorted(r.items.items()):
         miss = int(sum(n for k, n in c.items() if k != "used"))
-        out.append((f"🎲 {tool}", f"{int(c['used'])} worked" + (f", {miss} didn't" if miss else "")))
+        out.append((f"{tool}", f"{int(c['used'])} worked" + (f", {miss} didn't" if miss else "")))
     if r.merchants:
-        out.append(("🛒 Merchants", ", ".join(f"{n} {int(c)}x" for n, c in r.merchants.items())))
+        out.append(("Merchants", ", ".join(f"{n} {int(c)}x" for n, c in r.merchants.items())))
     if r.auras:
-        out.append(("✨ Best aura", f"{r.auras[0][1]}, 1 in {int(r.auras[0][0]):,}"))
+        out.append(("Best aura", f"{r.auras[0][1]}, 1 in {int(r.auras[0][0]):,}"))
     if r.lost or r.back:
-        out.append(("🔌 Reconnects", f"{r.back} of {r.lost} worked" if r.lost else str(r.back)))
+        out.append(("Reconnects", f"{r.back} of {r.lost} worked" if r.lost else str(r.back)))
     if r.causes:
-        out.append(("🩹 Got stuck", ", ".join(f"{c} {int(n)}x" for c, n in r.causes.most_common(4))))
+        out.append(("Got stuck", ", ".join(f"{c} {int(n)}x" for c, n in r.causes.most_common(4))))
     return out
+
+
+def summary(r: Report) -> str:
+    """The report in one sentence, so the notification alone already says how it went."""
+    from .report_card import span_text
+    used = int(sum(c["used"] for c in r.items.values()))
+    parts = [f"{r.fish:,} fish" if r.fish else "", f"{int(sum(r.biomes.values()))} biomes" if r.biomes else "",
+             f"{used} biome item{'s' if used != 1 else ''} used" if used else "",
+             f"{r.back} reconnect{'s' if r.back != 1 else ''}" if r.back else ""]
+    return f"{span_text(r.running_s)} of work" + "".join(f", {p}" for p in parts if p) + "."
 
 
 class Reporter:
@@ -87,8 +97,9 @@ class Reporter:
             except Exception:                   # the numbers still go out in words
                 log.exception("The report's picture could not be drawn")
         main = max(r.biome_s, key=r.biome_s.get, default="")
-        self.alerts.post(f"📊 {title}", cheer, colour(main) if main and main != "NORMAL" else CALM, fields=words(r),
-                         picture=picture, name="report.png", priority=LOW)
+        self.alerts.post(title, summary(r) + (f"\n{cheer}" if cheer and not picture else ""), colour(main) if main and main != "NORMAL" else CALM,
+                         fields=() if picture else words(r),        # the picture already says all of it
+                         picture=picture, name="report.png", priority=LOW, silent=True)
 
     # ---------------------------------------------------------------- milestones
     def _count(self, _kind, d) -> None:
@@ -97,13 +108,13 @@ class Reporter:
         before, self._fish = self._fish, self._fish + d["n"]
         hit = next((n for n in reversed(FISH) if before < n <= self._fish), None)
         if hit and self.alerts.allowed("milestone", f"fish{hit}"):
-            self.alerts.post(f"🎣 {hit:,} fish in this run", line("fish", hit) if self.cfg.get("alerts.fun") else "", GOLD)
+            self.alerts.post(f"{hit:,} fish in this run", line("fish", hit) if self.cfg.get("alerts.fun") else "", GOLD, silent=True)
 
     def _uptime(self) -> None:
         hours = self.stats.running_s("Last run") / 3600
         hit = next((n for n in reversed(HOURS) if self._hours < n <= hours), None)
         self._hours = max(self._hours, hours)
         if hit and self.alerts.allowed("milestone", f"hours{hit}"):
-            self.alerts.post(f"🏁 {hit} hours in this run", line("uptime", hit) if self.cfg.get("alerts.fun") else "", GOLD)
+            self.alerts.post(f"{hit} hours in this run", line("uptime", hit) if self.cfg.get("alerts.fun") else "", GOLD, silent=True)
 
 

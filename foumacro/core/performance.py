@@ -1,6 +1,7 @@
 """How hard FouMacro may work, and how much of the PC it is using. The game comes first: anything that can wait, waits."""
 from __future__ import annotations
 
+import gc
 import os
 import sys
 import threading
@@ -40,6 +41,28 @@ def step_back() -> None:
         k = ctypes.WinDLL("kernel32")
         k.GetCurrentThread.restype = ctypes.c_void_p
         k.SetThreadPriority(ctypes.c_void_p(k.GetCurrentThread()), -1)
+
+
+def give_back() -> None:
+    """Hand memory that nothing uses back to Windows, so the game can have it. For quiet moments only: it takes a few milliseconds."""
+    gc.collect()
+    if sys.platform == "win32":
+        import ctypes
+        k = ctypes.WinDLL("kernel32")
+        k.GetCurrentProcess.restype = ctypes.c_void_p
+        k.K32EmptyWorkingSet(ctypes.c_void_p(k.GetCurrentProcess()))
+
+
+SMALL_GB, SMALL_CORES = 8.5, 4
+
+
+def small_pc() -> str:
+    """Why this PC is better off in Eco mode, or '' if it has room to spare."""
+    import psutil
+    gb, cores = psutil.virtual_memory().total / 2**30, psutil.cpu_count(logical=False) or os.cpu_count() or 1
+    if gb <= SMALL_GB:
+        return f"This PC has {round(gb)} GB of memory"
+    return f"This PC has {cores} processor cores" if cores <= SMALL_CORES else ""
 
 
 class Usage:

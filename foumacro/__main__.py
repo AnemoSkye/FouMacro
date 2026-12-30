@@ -53,7 +53,7 @@ def check(out: Path) -> int:
     def program():
         from .app import App
         kit["app"] = App(Path(tempfile.mkdtemp()))
-        return f"ok, {len(kit['app'].engine.routines)} jobs"
+        return f"ok, {len(kit['app'].engine.routines)} tasks"
 
     def reader():
         import cv2

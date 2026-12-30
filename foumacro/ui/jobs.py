@@ -1,4 +1,4 @@
-"""Every job in plain words: where it lives in the window, what it does, what it needs, and its settings."""
+"""Every task in plain words: where it lives in the window, what it does, what it needs, and its settings."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -50,7 +50,7 @@ class Panel:
 def _afk(p):
     s = Section()
     s.row("Jump every", "Roblox disconnects you after 20 minutes without moving", p.b.number("anti_afk.every_min", 1, 18, "min"),
-          tip="Every 5 minutes is plenty. If another job is already moving you around, the jump is skipped.")
+          tip="Every 5 minutes is plenty. If another task is already moving you around, the jump is skipped.")
     return [s]
 
 
@@ -126,7 +126,7 @@ def _sc_br(p):
     s = Section("How often", "These times are kept on your PC. Stopping, starting or rejoining never makes one go early.")
     for tool, (switch, every, least) in TOOLS.items():
         s.row(tool, f"At most once every {least} minutes, because that is the game's own limit", b.number(every, least, 240, "min"), b.switch(switch, tool),
-              tip="FouMacro only counts it as used once the biome really changed. If nothing happened, it waits 5 minutes first, then 10, then 20.")
+              tip="It counts as used when the biome changes, or when it rolls the same biome again. If nothing happened at all, FouMacro tries again after 5 minutes, then 10, then 20.")
     times = Section("Next use")
     rows = Lines()
     times.add(rows, 4)
@@ -310,7 +310,7 @@ def _memory(p):
 
 def _quests(p):
     b = p.b
-    s = Section("Quests to accept", "All of these get done by themselves while other jobs run.")
+    s = Section("Quests to accept", "All of these get done by themselves while other tasks run.")
     s.add(b.chips("quests.kinds", list(QUEST_KINDS.items())), 8)
     more = Section()
     more.row("Throw away the other quests", "When this is off, they stay on the board for you", b.switch("quests.dismiss"),
@@ -336,19 +336,19 @@ JOBS = [
         "anti_afk.enabled", tip="Just leave this on. It takes a second every few minutes.", routine="anti_afk"),
     Job("fishing", "Fishing", "Walks to the water, catches fish and sells them to Flarg when your bag is full. "
         "Then it goes back for more.", _fishing, "fishing.enabled", ("Roblox in front of your other windows",),
-        "Fishing fills the time between other jobs. When something else is due, it happens between two fish.", "fishing"),
+        "Fishing fills the time between other tasks. When something else is due, it happens between two fish.", "fishing"),
     Job("flarg", "Flarg's shop", "Spends your fish points at Flarg every time the shop restocks.", _flarg,
         "fishing.shop_enabled", ("Fishing turned on", "Fish points", READER), "Set an amount to 'all' to buy as many as your points allow.", part=True),
     Job("walks", "Walking routes", "The built-in routes suit most people. If yours keeps missing, you can use one you recorded.",
         _walks, tip="Check the VIP setting under Fishing before you change anything here. It's nearly always that.", part=True),
-    Job("sc_br", "Change the biome", "Uses a Strange Controller and a Biome Randomizer every time they are ready.", _sc_br,
+    Job("sc_br", "Change the biome", "Uses the Strange Controller and the Biome Randomizer every time they are ready. The Controller goes first.", _sc_br,
         "items.sc_br_enabled", ("Strange Controllers and Biome Randomizers", READER),
         "The more often the biome changes, the more chances you get at a rare one.", "sc_br"),
     Job("selector", "Pick a biome", "Uses your Biome Selector once an hour to start the biome you want.", _selector,
         "items.selector_enabled", ("A Biome Selector, and the Drive for that biome", READER), "", "selector"),
     Job("potions", "Potions for a biome", "Drinks the potions you chose the moment a biome on your list starts.", _potions,
         "items.pop_enabled", ("The potions, in your inventory", READER),
-        "A biome doesn't wait, so this one interrupts whatever is going on. The other job picks up again afterwards.", "pop"),
+        "A biome doesn't wait, so this one interrupts whatever is going on. The other task picks up again afterwards.", "pop"),
     Job("chalice", "Chalice boost", "When a biome you picked starts, it walks to the Grail and offers the item for extra luck.",
         _chalice, "chalice.enabled", ("The item for that biome, such as an Icicle for Snowy",),
         "The walk takes about a minute. Every new biome within the same hour adds to the boost.", "chalice"),
@@ -361,7 +361,7 @@ JOBS = [
         "aura.clip_enabled", ("A recorder that can save the last minute",), "You get rare rolls on Discord even when this is off.", job=False),
     Job("merchants", "Merchants", "Tells you when Mari, Jester or Rin shows up. It can also go there and buy what's on your list.", _merchants,
         "merchant.enabled", ("Merchant Teleporters, if it should buy for you", READER),
-        "Merchants leave after about three minutes, so a visit goes ahead of other jobs.", "merchant", job=False),
+        "Merchants leave after about three minutes, so a visit goes ahead of other tasks.", "merchant", job=False),
     Job("crafting", "Crafting", "Walks to Stella's cauldron, adds the ingredients you have, and crafts the potion.", _crafting,
         "crafting.enabled", ("Ingredients in your inventory", READER),
         "Missing something? The cauldron keeps adding it as you find it, and the next visit tries again.", "crafting"),

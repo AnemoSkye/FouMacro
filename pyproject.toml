@@ -1,6 +1,6 @@
 [project]
 name = "foumacro"
-version = "1.0.1"
+version = "1.1.1"
 description = "Local, privacy-first automation for Sol's RNG"
 requires-python = ">=3.9,<3.13"
 license = { file = "LICENSE" }

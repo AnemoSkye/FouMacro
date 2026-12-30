@@ -20,9 +20,10 @@ class Log(QWidget):
         self.setObjectName("page")
         self.app, self.seq = app, 0
         box = QVBoxLayout(self)
-        box.setContentsMargins(30, 24, 30, 24)
+        box.setContentsMargins(32, 26, 32, 24)
         box.setSpacing(12)
-        box.addWidget(label("Log", size=18, bold=True))
+        self.heading = label("Log", size=theme.TITLE, bold=True)
+        box.addWidget(self.heading)
         box.addWidget(label("Everything FouMacro did, newest at the bottom. Yellow is worth a look, red means something went wrong.",
                             "dim", wrap=True))
         bar = QHBoxLayout()

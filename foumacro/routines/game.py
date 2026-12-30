@@ -1,7 +1,7 @@
 """Hands and eyes for the routines: click a named button, read a named region, walk a route, use an item.
 
 Every method works through the task's context, so any of them can be stopped at any moment, and through the input
-guard, so nothing stays pressed. Timings and tricks here follow MMacro by Manas (GPL-3.0).
+guard, so nothing stays pressed. Where the timings come from is in NOTICE.
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from ..input.cursor import glide
 from ..input.keys import canon
 from ..vision import looks
 from ..vision.capture import View
-from ..vision.ocr import has, is_name
+from ..vision.ocr import has, is_name, landed, nearly
 from ..vision.roi import DATA, Roi
 from ..vision.templates import BY_NAME
 
@@ -26,6 +26,10 @@ log = logging.getLogger("foumacro.routines")
 CLICK_BY_SAMPLE = {"craft.close": ("craft_close",), "craft.add_all": ("craft_add",), "merchant.buy": ("merchant_buy",),
                    "fishing.button": ("fishing_cast",)}
 
+
+SEEN_MOVING_S = 0.5             # a walking character has changed the picture well within this
+PRESSES = 4
+MENU_LOOKS_DIFFERENT = 6.0      # of 255: Roblox's own menu lies dark over everything
 
 USE_TWICE = ("Biome Selector", "Merchant Teleporter")
 
@@ -55,6 +59,11 @@ def _third(n: int, i: int) -> int:
     """The i-th of three whole parts that add up to exactly n."""
     i %= 3
     return n * (i + 1) // 3 - n * i // 3
+
+
+def difference(a: np.ndarray, b: np.ndarray) -> float:
+    """How far apart two small grey pictures are, 0 to 255."""
+    return float(np.abs(a.astype(np.int16) - b.astype(np.int16)).mean())
 
 
 class Feet:
@@ -99,6 +108,7 @@ class Game:
         self.s = ctx.services
         self.guard = ctx.guard
         self.token = ctx.token
+        self.picked = False                     # the last tool was seen to be picked before Use
 
     # ---------------------------------------------------------------- eyes
     def frame(self) -> np.ndarray:
@@ -140,7 +150,7 @@ class Game:
 
     def need_ocr(self, what: str) -> None:
         if not self.s.ocr.available:
-            raise NotReady(f"{what} needs the text reader. Turn on 'Read words on the screen' under Diagnostics, Screen")
+            raise NotReady(f"{what} needs the text reader. Turn on 'Read words on the screen' under Troubleshooting, Screen")
 
     # ---------------------------------------------------------------- hands
     def _to_px(self, x: float, y: float) -> tuple[int, int]:
@@ -218,9 +228,10 @@ class Game:
         `tight` is a stretch (from, to) with a narrow passage: stuck there, it steps aside and the walk waits for it."""
         clock, down, feet = self.ctx.clock, [], Feet(self) if tight else None
         self.ctx.world.moved()
-        start = clock.now()
+        first = self.first_keys(events)
         try:
-            for at, how, key in events:
+            start = self.set_off(first, down) if first else clock.now()
+            for at, how, key in events[len(first):]:
                 key = canon(key)
                 while True:
                     self.ctx.check()
@@ -243,14 +254,86 @@ class Game:
             for key in down:
                 self.guard.up(key)
 
+    @staticmethod
+    def first_keys(events: list) -> list:
+        """The keys a walk begins with, if they are held long enough to see whether the character moves."""
+        if not events:
+            return []
+        t0, first = events[0][0], []
+        for e in events:
+            if e[0] != t0 or e[1] != "down":
+                break
+            first.append(e)
+        keys = {k for _, _, k in first}
+        up = min((at for at, how, k in events if how == "up" and k in keys), default=t0)
+        return first if t0 == 0 and up >= SEEN_MOVING_S + 0.1 else []
+
+    def set_off(self, first: list, down: list) -> float:
+        """Press the walk's first keys and see the character move. The game drops a key pressed while one of its windows is
+        still closing: the walk then went on without it and ended somewhere else, often near Jake's shop. Returns the time
+        of the press that worked, which the rest of the walk is timed from."""
+        clock, eyes = self.ctx.clock, Feet(self)
+        for go in range(PRESSES):
+            before, at = eyes.see(), clock.now()
+            for _, _, key in first:
+                key = canon(key)
+                down.append(key)
+                self.guard.down(self.token, key)
+            while clock.now() - at < SEEN_MOVING_S:
+                self.ctx.sleep(0.1)
+                if not looks.stands_still(before, eyes.see()):      # it moves, or it is too dark to tell
+                    if go:
+                        log.info("The game took the first key at try %d", go + 1)
+                    return at
+            if go == PRESSES - 1:
+                log.warning("The character doesn't seem to move. Walking on by time alone")
+                return at
+            for key in list(down):
+                self.guard.up(key)
+                down.remove(key)
+            self.ctx.sleep(0.25)
+
+    def settle(self, most: float = 2.5) -> bool:
+        """Wait until the camera has stopped turning. On a slow PC it still is when a window has just been closed."""
+        eyes, clock = Feet(self), self.ctx.clock
+        end, before = clock.now() + most, eyes.see()
+        while clock.now() < end:
+            self.ctx.sleep(0.15)
+            now = eyes.see()
+            if looks.stands_still(before, now) is not False:
+                return True
+            before = now
+        return False
+
+    def small(self) -> np.ndarray:
+        return looks.small_grey(self.frame())
+
     def respawn(self) -> None:
-        """Esc, R, Enter: back to the spawn point, the anchor every walk starts from."""
+        """Esc, R, Enter: back to the spawn point, the anchor every walk starts from. Each step is looked at, because a
+        reset that didn't take used to start the walk from wherever the character stood."""
         self.ctx.step("Resetting to spawn")
         self.ctx.world.moved()
-        for key, wait in (("esc", 1.2), ("r", 0.7), ("enter", 3.2)):
-            self.tap(key, 0.06, 0)
-            self.ctx.sleep(wait)
-        self.ctx.world.place = "spawn"
+        for go in range(3):
+            world = self.small()
+            can_tell = float(world.mean()) > 20         # in a pitch-dark biome the dark menu looks like the rest
+            self.tap("esc", 0.06, 0)
+            up = self.ctx.wait_for(lambda: difference(world, self.small()) >= MENU_LOOKS_DIFFERENT, 1.2, 0.15)
+            self.ctx.sleep(0.5)
+            menu = self.small()
+            self.tap("r", 0.06, 0)
+            self.ctx.sleep(0.7)
+            self.tap("enter", 0.06, 0)
+            began = self.ctx.clock.now()
+            gone = up and self.ctx.wait_for(lambda: difference(menu, self.small()) >= MENU_LOOKS_DIFFERENT, 2.0, 0.2)
+            self.ctx.sleep(max(0.0, 3.2 - (self.ctx.clock.now() - began)))
+            if gone or not can_tell:
+                self.ctx.world.place = "spawn"
+                return
+            log.info("The reset didn't take (try %d): %s", go + 1, "Roblox's menu stayed up" if up else "its menu never came up")
+            if up:
+                self.tap("esc", 0.06, 0)
+                self.ctx.sleep(0.6)
+        raise StepFailed("Roblox didn't reset your character. Close any Roblox menu that is open")
 
     def square_camera(self) -> None:
         """Opening and closing Collection turns the camera to a fixed direction, so a walk always goes the same way."""
@@ -261,10 +344,11 @@ class Game:
                 break
             self.close_popups()
         else:
-            raise StepFailed("The Collection menu didn't open, so the camera couldn't be lined up. Check its button under Diagnostics, Screen")
+            raise StepFailed("The Collection menu didn't open, so the camera couldn't be lined up. Check its button under Troubleshooting, Screen")
         for go in range(3):
             self.click("collection.exit", 0.6)
             if not looks.collection_open(self.grab("collection.list")):
+                self.settle()
                 return
             self.click("chat.toggle", 0.4)              # an open chat can cover Exit
         raise StepFailed("Collection would not close")
@@ -301,6 +385,18 @@ class Game:
         self.ctx.step(f"Walking: {name.replace('_', ' ')}")
         self.walk(route(self.ctx.cfg, name, vip), tight=bridge(self.ctx.cfg, name, vip))
         self.ctx.pause(0.4)
+
+    def feel_for(self, there, into: str = "w") -> bool:
+        """The walk ended a little off: step along to both sides, up against it again, and try the talk key each time.
+        `there` says whether it opened. Also covers a wrong VIP setting, which ends the last stretch 0.6 s short or long."""
+        for side, hold in (("d", 0.2), ("d", 0.25), ("a", 0.65), ("a", 0.25), ("d", 0.95), ("a", 1.2)):
+            self.ctx.step("Feeling for the right spot")
+            self.tap(side, hold, 0.1)
+            self.tap(into, 0.3, 0.15)
+            self.interact()
+            if self.ctx.wait_for(there, 1.6, 0.3):
+                return True
+        return False
 
     def look_drag(self, dy: int, times: int) -> None:
         """Tilt the camera with the right mouse button."""
@@ -424,7 +520,7 @@ class Game:
             if self.ctx.wait_for(self.inventory_up, 1.8):
                 return
             self.close_popups()
-        raise StepFailed("The menu didn't open. Check the side buttons under Diagnostics, Screen")
+        raise StepFailed("The menu didn't open. Check the side buttons under Troubleshooting, Screen")
 
     def close_inventory(self) -> None:
         for _ in range(3):
@@ -437,18 +533,30 @@ class Game:
         """Search the open Inventory for exactly `name`. The slot it is in, or None if there is none left."""
         self.need_ocr("Using items")
         self.click("inventory.items_tab", 0.3)
+        missed = 0
         for go in range(3):
             self.click("inventory.search", 0.1)
             self.click("inventory.search", 0.15)
             self.type(search_text(name))
-            self.ctx.pause(0.7)
-            for slot in ("inventory.slot1", "inventory.slot2"):
-                if is_name(self.slot_name(slot), name):
-                    return slot
-            typed = self.read("inventory.search")
-            if has(typed, name):
-                return None                     # it was searched for, and nothing has that name
-        raise StepFailed("Typing in the inventory's search box didn't work")
+            self.ctx.pause(0.6)
+            typed = ""
+            for look in range(4):                       # the list is redrawn late on a slow PC
+                names = {slot: self.slot_name(slot) for slot in ("inventory.slot1", "inventory.slot2")}
+                hit = next((s for s, n in names.items() if is_name(n, name)), None)
+                if hit:
+                    return hit
+                typed = typed or self.read("inventory.search")
+                # The search finds only this exact name, so a name with a letter or two misread is still it
+                if landed(typed, name) and nearly(names["inventory.slot1"], name):
+                    log.debug("%s was read as %r", name, names["inventory.slot1"])
+                    return "inventory.slot1"
+                self.ctx.sleep(0.35)
+            missed += landed(typed, name)
+            if missed >= 2:
+                return None                     # searched for twice, and nothing has that name
+        if missed:
+            return None
+        raise StepFailed(f"Typing {name} in the inventory's search box didn't work")
 
     def slot_name(self, slot: str) -> str:
         """The name across the middle of a slot (the xN count sits lower)."""
@@ -476,12 +584,25 @@ class Game:
     def press_use(self, slot: str, pressing=lambda: None) -> str:
         """Pick the tool in `slot` and press Use, twice, because the game often misses the first. What the panel beside it
         says afterwards. `pressing` is called right before the first press."""
-        self.click(slot, 0.35)
+        for _ in range(3):
+            self.click(slot, 0.35)
+            self.picked = bool(self.ctx.wait_for(lambda: looks.use_live(self.grab("inventory.use")), 1.0, 0.2))
+            if self.picked:
+                break                                   # Use is only bright while an item is picked
         self.ctx.check()
         pressing()
         self.click("inventory.use", 0.08)
         self.click("inventory.use", 0.6)
-        return self.read("inventory.use", 2.0) if self.inventory_up() else ""
+        return self.refusal() if self.inventory_up() else ""
+
+    def refusal(self) -> str:
+        """The line in which the game says that something is still recharging, wherever it puts it, or ''. Not the chat's."""
+        chat = self.roi("chat.area")
+        for q in self.lines(Roi(0.0, 0.0, 1.0, 1.0)):
+            if has(q.text, "cooldown", "recharging", "ready in") and not (
+                    chat.x <= q.x <= chat.x + chat.w and chat.y <= q.y <= chat.y + chat.h):
+                return q.text
+        return ""
 
     def use_item(self, name: str, amount: int = 1) -> bool:
         """Open the Inventory, use an item, close it. False if you have none."""

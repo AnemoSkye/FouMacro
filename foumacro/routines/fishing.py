@@ -1,7 +1,7 @@
 """Fishing: walk to the spot, cast, wait for the bite, reel, close the result, again. One catch per task, so anything
 more important can take its turn in between.
 
-The order of the steps, their waits and their second tries follow MMacro by Manas (GPL-3.0), and so does the bar reading: the
+Where the order of the steps, their waits and the bar reading come from is in NOTICE. The
 reel zone has one colour, and it has to be clicked whenever the moving fill has pushed it thin.
 """
 from __future__ import annotations
@@ -52,6 +52,7 @@ class Fishing(Routine):
         self.shop_at = 0.0
         self.zoomed = False
         self.trips = 0                  # sale trips since the last fish
+        self.stuck_lines = 0            # walks in a row after which the line still would not go out
         self.walk_due = False           # sent to Flarg, or back to the spot
         self.centred = False            # the game sometimes opens the fishing window in the middle of the screen
 
@@ -87,7 +88,7 @@ class Fishing(Routine):
         if not ctx.wait_for(lambda: self.state(g) == "fish", FISH_BUTTON_S):
             self.shut_catch(g)                  # its X once more: the window may have been drawn late
         if landed:
-            self.dry = self.trips = 0
+            self.dry = self.trips = self.stuck_lines = 0
             self.since_sale += 1
             ctx.engine.bus.emit("count", name="Fish caught", n=1)
         else:
@@ -280,6 +281,11 @@ class Fishing(Routine):
         self.dry += 1
         if self.dry >= TRIES_BEFORE_SELL:
             self.dry = 0
+            self.stuck_lines += 1
+            if self.stuck_lines >= 2 and not sells(ctx.cfg):    # it used to walk back and forth for ever
+                self.stuck_lines = 0
+                raise NotReady("The line won't go out, even after walking back. Your bag is probably full, and selling is off. "
+                               "Turn on selling under Fishing, or sell by hand")
             self.go_sell(ctx, "the line would not go out, the bag may be full")
         return False
 

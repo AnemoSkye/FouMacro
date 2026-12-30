@@ -60,4 +60,4 @@ class Routine:
 
 
 def needs_ocr(engine, what: str) -> str:
-    return "" if engine.services.ocr.available else f"{what} needs the text reader. Turn on 'Read words on the screen' under Diagnostics, Screen. If it's on already, install FouMacro again"
+    return "" if engine.services.ocr.available else f"{what} needs the text reader. Turn on 'Read words on the screen' under Troubleshooting, Screen. If it's on already, install FouMacro again"

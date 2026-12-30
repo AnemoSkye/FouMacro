@@ -171,7 +171,7 @@ class Server(Page):
             row = QHBoxLayout()
             row.setSpacing(11)
             row.addWidget(Mark("done" if i < at else "todo"))
-            row.addWidget(label(STEP_TEXT[s], "moon" if i == at else "dim" if i < at else "faint", bold=i == at), 1)
+            row.addWidget(label(STEP_TEXT[s], "accent" if i == at else "dim" if i < at else "faint", bold=i == at), 1)
             self.steps.addLayout(row)
         self.now.setText("It worked. You're back in your server" if self._at == "done" else self._failed)
         restyle(self.now, "good" if self._at == "done" else "bad" if self._failed else "dim")

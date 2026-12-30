@@ -13,9 +13,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np  # noqa: E402
-from PySide6.QtGui import QPainter, QPixmap  # noqa: E402
 
-from foumacro.alerts.biomes import COLOURS  # noqa: E402
 from foumacro.app import App  # noqa: E402
 from foumacro.core.cooldowns import Record  # noqa: E402
 from foumacro.core.health import Incident  # noqa: E402
@@ -23,7 +21,6 @@ from foumacro.core.state import State  # noqa: E402
 from foumacro.core.tasks import Task  # noqa: E402
 from foumacro.input.windows import Window  # noqa: E402
 from foumacro.ui.main_window import MainWindow, make_qt  # noqa: E402
-from foumacro.ui.sky import paint_sky  # noqa: E402
 from foumacro.ui.wizard import STEPS, Wizard  # noqa: E402
 
 LINK = "https://www.roblox.com/share?code=0123456789abcdef0123456789abcdef&type=Server"
@@ -70,6 +67,9 @@ def main(out: Path) -> None:
     pretend(app)
     w = MainWindow(app)
     w.show()
+    app.bus.emit("item", name="Strange Controller", outcome="used", how="Normal became Hell")
+    app.bus.emit("biome", name="SAND STORM", running=True)
+    app.bus.emit("merchant", name="Mari", running=True, how="chat")
 
     def shoot(name: str, widget=w) -> None:
         qt.processEvents()
@@ -86,10 +86,11 @@ def main(out: Path) -> None:
             shoot(route.replace("/", "_"))
             if hasattr(w.shown, "widget"):
                 w.shown.widget().grab().save(str(out / f"{route.replace('/', '_')}_full.png"))
-    w.show_drawer(True)
-    w.go("farm/fishing")
-    shoot("drawer")
-    w.show_drawer(False)
+    w.resize(w.minimumSize())
+    for route in ("overview", "farm/fishing", "credits"):
+        w.go(route)
+        shoot(f"small_{route.replace('/', '_')}")
+    w.resize(1180, 780)
     w.search.setText("cooldown")
     shoot("search")
     w.search.clear()
@@ -103,16 +104,6 @@ def main(out: Path) -> None:
     for i in range(len(STEPS)):
         wiz.show_step(i)
         shoot(f"wizard_{i + 1}", wiz)
-    sheet = QPixmap(1200, len(COLOURS) * 120)
-    p = QPainter(sheet)
-    for i, name in enumerate(COLOURS):
-        p.save()
-        p.translate(0, i * 120)
-        p.setClipRect(0, 0, 1200, 118)
-        paint_sky(p, 1200, 118, name)
-        p.restore()
-    p.end()
-    sheet.save(str(out / "skies.png"))
     app.engine.machine._state = State.IDLE
 
 

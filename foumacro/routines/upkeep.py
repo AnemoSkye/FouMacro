@@ -1,4 +1,4 @@
-"""Small jobs that keep a run going: Auto-Roll, Anti-AFK, auras and clips."""
+"""Small tasks that keep a run going: Auto-Roll, Anti-AFK, auras and clips."""
 from __future__ import annotations
 
 import json

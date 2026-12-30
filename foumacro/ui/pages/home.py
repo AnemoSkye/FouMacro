@@ -1,48 +1,50 @@
-"""One thing at a time: before a run, a list of what to get ready. During a run, what is happening."""
+"""One thing at a time: before a run, what still has to be done. During a run, what is happening."""
 from __future__ import annotations
+
+import time
 
 from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 from ...core.config import PRESETS
 from ...routines.items import SELECTOR, TOOLS
 from .. import theme
-from ..status import checks, forget_missing
 from ..jobs import timer_text
-from ..widgets import BiomeStrip, Choice, Lines, Mark, Meter, Page, Section, ago, button, clear, label
+from ..status import checks, forget_missing
+from ..widgets import BiomeStrip, Choice, Lines, Meter, Page, Section, ago, button, clear, label
 
-SCREEN_WORDS = {"closed": "not open", "loading": "loading", "title": "on the title screen", "in_game": "in the game",
-                "disconnected": "disconnected"}
 CHOICES = [("Idle", "Just keep me in the game", "Stops Roblox from disconnecting you, and tells you about biomes and merchants."),
-           ("Fishing", "Fish for me", "All of that, plus catching fish and selling them, all night if you like."),
+           ("Fishing", "Fish for me", "All of that, plus catching fish and selling them."),
            ("Eden", "Look out for Eden", "Keeps you in the game, and tells you the moment Eden shows up.")]
 
 
 class Home(Page):
-    def __init__(self, app, go=lambda where: None):
+    def __init__(self, app, go=lambda where: None, news=None):
         super().__init__()
-        self.app, self.go = app, go
-        self.box.setSpacing(18)
+        self.app, self.go, self.news = app, go, news
 
         # ---- before a run
         self.before = QWidget()
         box = QVBoxLayout(self.before)
         box.setContentsMargins(0, 0, 0, 0)
-        box.setSpacing(18)
-        pick = Section("What would you like it to do?")
+        box.setSpacing(32)
+        pick = Section("What should it do?")
         row = QHBoxLayout()
+        row.setSpacing(12)
         self.choices = {}
         for key, title, about in CHOICES:
             c = Choice(title, about, lambda k=key: self._choose(k))
             self.choices[key] = c
             row.addWidget(c, 1)
-        row.setSpacing(12)
         pick.add(row, 8)
-        pick.add(label("Want something else as well? Open Farming and items on the left, and flip the switches you like.", "dim"), 10)
+        more = QHBoxLayout()
+        more.addWidget(button("Choose from all tasks", lambda: self.go("farm"), "link"))
+        more.addStretch(1)
+        pick.add(more, 8)
         box.addWidget(pick)
         self.ready_section = Section("Before you start")
         self.list = QVBoxLayout()
-        self.list.setSpacing(3)
-        self.ready_section.add(self.list, 8)
+        self.list.setSpacing(0)
+        self.ready_section.add(self.list, 4)
         box.addWidget(self.ready_section)
         self.add(self.before)
 
@@ -50,39 +52,41 @@ class Home(Page):
         self.during = QWidget()
         two = QHBoxLayout(self.during)
         two.setContentsMargins(0, 0, 0, 0)
-        two.setSpacing(18)
-        now = Section("So far")
-        self.sums = QVBoxLayout()
-        self.sums.setSpacing(7)
+        two.setSpacing(48)
+        now, nxt = Section("This run"), Section("Up next")
+        self.sums, self.queue = Lines(), Lines()
         now.add(self.sums, 8)
-        self.watch = label("", "dim", 9.75, wrap=True)
         self.meter = Meter()
-        now.add(self.meter, 16)
-        now.add(self.watch, 6)
-        now.box.addStretch(1)
-        two.addWidget(now, 1)
-        nxt = Section("Coming up")
-        self.queue = QVBoxLayout()
-        self.queue.setSpacing(7)
+        self.watch = label("", "faint", theme.SMALL, wrap=True)
+        now.add(self.meter, 14)
+        now.add(self.watch, 5)
         nxt.add(self.queue, 8)
-        nxt.box.addStretch(1)
-        two.addWidget(nxt, 1)
+        for s in (now, nxt):
+            s.box.addStretch(1)
+            two.addWidget(s, 1)
         self.add(self.during)
         self.during.hide()
-        self.timers_section = Section("Items")
-        self.timers = Lines()
-        self.timers_section.add(self.timers, 6)
-        self.add(self.timers_section)
 
         # ---- always
-        past = Section("The last 3 hours")
+        self.timers_section = Section("Item timers")
+        self.timers = Lines()
+        self.timers_section.add(self.timers, 8)
+        self.past = Section("Biomes in the last 3 hours")
         self.strip = BiomeStrip()
-        past.add(self.strip, 8)
-        self.add(past)
-        self.facts = label("", "faint", 9.75, wrap=True)
-        self.add(self.facts)
+        self.past.add(self.strip, 8)
+        self.news_section = Section("Just now")
+        self.events = Lines()
+        self.news_section.add(self.events, 8)
+        pair = QHBoxLayout()
+        pair.setSpacing(48)
+        for s in (self.news_section, self.timers_section):
+            s.box.addStretch(1)
+            pair.addWidget(s, 1)
+        self.add(self.past)
+        self.add(pair)
+        self.trouble = self.add(label("", "warn", wrap=True))
         self.end()
-        self._shown = self._queued = self._sums = None
+        self._shown = None
         self.refresh()
 
     def _choose(self, name: str) -> None:
@@ -97,9 +101,9 @@ class Home(Page):
         if self.during.isHidden() == running:
             self.during.setVisible(running)
             self.before.setVisible(not running)
-        now, wall, w = app.clock.now(), app.clock.wall(), e.world
+        wall, w = app.clock.wall(), e.world
         if running:
-            self._run(now)
+            self._run(app.clock.now())
         else:
             for name, c in self.choices.items():
                 c.setChecked(all(app.cfg.get(k) == v for k, v in PRESETS[name].items()))
@@ -107,72 +111,59 @@ class Home(Page):
         rows = app.stats.recent_biomes(self.strip.hours * 3600)
         if w.biome and (not rows or rows[-1][1] != w.biome):
             rows = rows + [(w.biome_wall, w.biome)]
+        self.past.setVisible(bool(rows))
         self.strip.show_rows(rows, wall)
         tools = [t for t, (switch, *_) in TOOLS.items() if app.cfg.get(switch)] if app.cfg.get("items.sc_br_enabled") else []
         if app.cfg.get("items.selector_enabled"):
             tools.append(SELECTOR)
         self.timers_section.setVisible(bool(tools))
         self.timers.show_rows([(t, *timer_text(app, t)) for t in tools])
-        snap = app.detector.last
-        size = f" ({snap.window.size[0]} x {snap.window.size[1]})" if snap.window and not snap.window.minimized else ""
-        sent = app.sender.sent
-        self.facts.setText(f"Roblox is {SCREEN_WORDS[snap.screen]}{size}."
-                           + (f" {sent} Discord message{'s' if sent != 1 else ''} sent." if sent else "")
-                           + (f" The last one didn't get through: {app.sender.last_error}." if app.sender.last_error else ""))
+        news = list(self.news.rows)[:6] if self.news else []
+        self.news_section.setVisible(bool(news))
+        self.events.show_rows([(text, time.strftime("%H:%M", time.localtime(t))) for t, text in news])
+        bad = app.sender.last_error
+        self.trouble.setVisible(bool(bad))
+        self.trouble.setText(f"The last Discord message didn't get through. {bad}" if bad else "")
 
     def _checks(self) -> None:
+        """Only what is left to do. What is fine already takes one quiet line."""
         rows = checks(self.app)
         if rows == self._shown:
             return
         self._shown = rows
         clear(self.list)
-        for c in rows:
+        for c in (c for c in rows if not c.ok):
             line = QWidget()
             box = QHBoxLayout(line)
-            box.setContentsMargins(0, 7, 0, 7)
+            box.setContentsMargins(0, 9, 0, 9)
             box.setSpacing(13)
-            box.addWidget(Mark("done" if c.ok else "todo" if c.ok is None or c.key in ("roblox", "jobs", "screen") else "look"))
             words = QVBoxLayout()
-            words.setSpacing(1)
-            words.addWidget(label(c.title + (" (optional)" if c.ok is None else ""), "dim" if c.ok else "", wrap=True))
+            words.setSpacing(2)
+            words.addWidget(label(c.title + (" (optional)" if c.ok is None else ""), wrap=True))
             if c.help:
-                words.addWidget(label(c.help, "dim", 9.75, wrap=True))
+                words.addWidget(label(c.help, "dim", theme.SMALL, wrap=True))
             box.addLayout(words, 1)
             if c.button:
                 box.addWidget(button(c.button, lambda where=c.page: self.go(where)))
             self.list.addWidget(line)
+        done = [c.title[0].lower() + c.title[1:] if not c.title.startswith(("Sol", "Discord")) else c.title for c in rows if c.ok]
+        if done:
+            self.list.addSpacing(6)
+            self.list.addWidget(label(f"Done: {', '.join(done)}", "good", theme.SMALL, wrap=True))
 
     def _run(self, now: float) -> None:
         app, e = self.app, self.app.engine
         t = app.stats.totals("Last run")
-        sums = [("Running for", ago(now - e.started_at)), ("Biomes seen", f"{int(sum(t['biome'].values())):,}")]
-        sums += [(name, f"{int(t['count'][name]):,}") for name in ("Fish caught", "Sells", "Merchant items bought", "Reconnects")
-                 if t["count"][name]]
-        if sums != self._sums:
-            self._sums = sums
-            clear(self.sums)
-            for name, value in sums:
-                line = QHBoxLayout()
-                line.addWidget(label(name, "dim"), 1)
-                line.addWidget(label(value))
-                self.sums.addLayout(line)
+        self.sums.show_rows([("Running for", ago(now - e.started_at)), ("Biomes seen", f"{int(sum(t['biome'].values())):,}"),
+                             *((name, f"{int(t['count'][name]):,}") for name in ("Fish caught", "Sells", "Merchant items bought", "Reconnects")
+                               if t["count"][name])])
         dog = e.watchdog
-        if dog.armed and app.cfg.get("watchdog.enabled"):
+        armed = dog.armed and app.cfg.get("watchdog.enabled")
+        self.meter.setVisible(armed)
+        if armed:
             part = dog.left_s / max(1.0, dog.timeout_s)
             self.meter.show_part(part, theme.BAD if part < 0.25 else theme.WARN if part < 0.5 else theme.GOOD)
-            self.watch.setText(f"If the game freezes, FouMacro steps in after {dog.left_s:.0f} s")
-        else:
-            self.meter.show_part(0, theme.GOOD)
-            self.watch.setText("FouMacro keeps an eye out for freezes while a job runs" if app.cfg.get("watchdog.enabled") else
-                               "Getting unstuck is turned off under Diagnostics")
-        rows = [(t.title, "next" if t.due <= now else f"in {ago(t.due - now)}", t.attempts) for t in e.queue.waiting()[:5]]
-        if rows != self._queued:
-            self._queued = rows
-            clear(self.queue)
-            if not rows:
-                self.queue.addWidget(label("Nothing in line right now. Jobs show up here before their turn.", "dim", wrap=True))
-            for title, when, tries in rows:
-                line = QHBoxLayout()
-                line.addWidget(label(title, wrap=True), 1)
-                line.addWidget(label(when + (", trying again" if tries else ""), "dim"))
-                self.queue.addLayout(line)
+        self.watch.setText(f"If nothing moves, it gets itself unstuck in {dog.left_s:.0f} s" if armed else
+                           "" if app.cfg.get("watchdog.enabled") else "Getting unstuck is turned off, under Troubleshooting")
+        self.queue.show_rows([(t.title, ("now" if t.due <= now else f"in {ago(t.due - now)}") + (", trying again" if t.attempts else ""))
+                              for t in e.queue.waiting()[:5]], "Nothing in line right now")

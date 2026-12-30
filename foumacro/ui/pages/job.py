@@ -1,9 +1,10 @@
-"""One job: its settings on the left. On the right, how it is doing and what you need for it."""
+"""One task: its settings on the left. On the right, how it is doing and what you need for it."""
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
+from .. import theme
 from ..jobs import READER, Job, Panel
 from ..status import forget_missing, job_status, missing
 from ..widgets import Mark, Page, Switch, button, clear, label, restyle
@@ -17,7 +18,7 @@ class JobPage(Page):
         head.setSpacing(24)
         words = QVBoxLayout()
         words.setSpacing(4)
-        words.addWidget(label(job.title, size=18, bold=True))
+        words.addWidget(label(job.title, size=theme.TITLE, bold=True))
         words.addWidget(label(job.what, "dim", wrap=True))
         head.addLayout(words, 1)
         self.big, self.word = None, label("", bold=True)
@@ -32,9 +33,9 @@ class JobPage(Page):
         self.add(self.problem)
 
         two = self.two = QHBoxLayout()
-        two.setSpacing(18)
+        two.setSpacing(32)
         left = QVBoxLayout()
-        left.setSpacing(18)
+        left.setSpacing(30)
         self.live = []                      # sections that show something that changes by itself
         for s in job.build(Panel(app, mute)):
             left.addWidget(s)
@@ -56,15 +57,15 @@ class JobPage(Page):
         super().resizeEvent(e)
         narrow = self.width() < 740
         self.two.setDirection(QHBoxLayout.Direction.TopToBottom if narrow else QHBoxLayout.Direction.LeftToRight)
-        self.side.setFixedWidth(max(272, self.width() - 60) if narrow else 272)
+        self.side.setFixedWidth(max(256, self.width() - 60) if narrow else 256)
 
     def _aside(self) -> QWidget:
         j, side = self.job, QWidget()
-        side.setObjectName("panel")
+        side.setObjectName("aside")
         side.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
-        side.setFixedWidth(272)
+        side.setFixedWidth(256)
         box = QVBoxLayout(side)
-        box.setContentsMargins(20, 18, 20, 20)
+        box.setContentsMargins(24, 0, 0, 4)
         box.setSpacing(6)
 
         def part(title: str, *lines) -> None:

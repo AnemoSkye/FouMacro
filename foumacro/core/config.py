@@ -31,9 +31,10 @@ DEFAULTS: dict = {
         "enabled": False,
         "share_server_link": False,   # put the private server link on biome alerts
         "events": {"biome": True, "merchant": True, "crafting": True, "aura": True, "eden": True, "quests": True,
-                   "connection": True, "recovery": True, "run": False, "items": False, "report": True,
+                   "connection": True, "recovery": True, "run": True, "items": True, "report": True,
                    "milestone": True},
         "report_every_min": 60,
+        "bundle_min": 10,             # small news waits this long to go out together. 0: at once
         "report_card": True,          # the drawn picture with the report
         "fun": True,                  # a cheerful line now and then
         "cooldown_s": {"biome": 60, "merchant": 120, "crafting": 0, "aura": 0, "eden": 120, "quests": 0,
@@ -55,7 +56,6 @@ DEFAULTS: dict = {
         "keep_awake": True,           # while it runs, Windows doesn't sleep or turn the screen off
     },
     "hotkeys": {"start": "F1", "stop": "F2", "resume": "F3", "kill": "F4"},
-    "ui": {"drawer": False},
     "record": False,                  # small pictures of each step, kept on this PC (vision/recorder.py)
     "watchdog": {"enabled": True, "timeout_s": 35, "max_recoveries": 3, "diff": 0.6,
                  "breaker_fixes": 8, "breaker_rest_min": 10},
@@ -93,7 +93,7 @@ DEFAULTS: dict = {
 FREE_KEYS = {"calibration.rois", "alerts.biomes", "fishing.shop_items", "fishing.routes", "items.pop", "merchant.buy",
              "profiles"}              # dicts whose keys are the user's own
 PRIVATE = ("alerts.webhook", "alerts.ping_ids", "server.link", "server.saved")
-NOT_IN_PROFILES = ("server", "alerts", "calibration", "hotkeys", "profiles", "setup_done", "input", "performance", "record", "ui")
+NOT_IN_PROFILES = ("server", "alerts", "calibration", "hotkeys", "profiles", "setup_done", "input", "performance", "record")
 PRESETS = {     # quick switch: {dotted key: value}
     "Idle": {"fishing.enabled": False, "eden.enabled": False, "merchant.collect_enabled": False,
              "items.sc_br_enabled": False, "crafting.enabled": False, "quests.enabled": False, "memory.enabled": False,

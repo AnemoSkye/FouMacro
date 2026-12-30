@@ -1,4 +1,4 @@
-"""Draws the report as a picture: the hour's sky as a strip, with every use and catch in its place. Drawn here on the PC."""
+"""Draws the report as a picture: the hour's biomes as a strip, with every use and catch in its place. Drawn here on the PC."""
 from __future__ import annotations
 
 import io
@@ -8,10 +8,10 @@ from ..core.report import Report
 from ..vision.roi import DATA
 from .biomes import colour, pretty
 
-W, H = 1080, 640
-BACK, PANEL, FIELD, EDGE = (16, 19, 36), (27, 31, 54), (38, 43, 72), (58, 65, 104)
-TEXT, DIM, FAINT = (238, 241, 252), (171, 179, 209), (118, 126, 160)
-GOOD, BAD, GOLD = (110, 214, 160), (240, 116, 108), (240, 194, 96)
+W, H = 1080, 600
+BACK, FIELD, RULE = (24, 27, 34), (43, 48, 60), (48, 54, 66)            # the same colours as the window
+TEXT, DIM, FAINT = (236, 238, 243), (176, 183, 197), (138, 146, 163)
+GOOD, BAD, GOLD = (132, 211, 164), (242, 143, 133), (240, 194, 96)
 _fonts: dict = {}
 
 
@@ -43,37 +43,30 @@ def name_of(biome: str) -> str:
 def draw(r: Report, title: str = "Hourly report", line: str = "", zone=time.localtime) -> bytes:
     """A PNG of the report."""
     from PIL import Image, ImageDraw
-    main = max(r.biome_s, key=r.biome_s.get, default="")
-    tint = rgb(colour(main)) if main and main != "NORMAL" else (96, 118, 210)
     img = Image.new("RGB", (W, H), BACK)
     d = ImageDraw.Draw(img)
-    for y in range(190):                                    # the sky of the biome that was on longest
-        d.line((0, y, W, y), fill=mix(mix(BACK, tint, 0.55), BACK, (y / 190) ** 0.8))
     clock = lambda t: time.strftime("%H:%M", zone(t))
-    d.text((44, 34), title, font=font(42, 700), fill=TEXT)
-    d.text((46, 90), f"{clock(r.start)} to {clock(r.end)}", font=font(23), fill=mix(DIM, TEXT, 0.4))
+    left, right, top, bottom = 44, W - 44, 268, 326
+    d.text((left, 34), title, font=font(36, 700), fill=TEXT)
+    d.text((right, 48), f"{clock(r.start)} to {clock(r.end)}", font=font(22), fill=DIM, anchor="ra")
     if line:
-        d.text((W - 44, 50), line, font=font(23), fill=mix(DIM, TEXT, 0.4), anchor="ra")
+        d.text((left, 82), line, font=font(20), fill=DIM)
 
     # ---- the four numbers people look for
-    used = sum(c["used"] for c in r.items.values())
-    cells = [("Working", span_text(r.running_s), f"{r.uptime:.0%} of the time"),
+    used = int(sum(c["used"] for c in r.items.values()))
+    cells = [("Worked for", span_text(r.running_s), f"{r.uptime:.0%} of the time"),
              ("Fish", f"{r.fish:,}", f"{r.fish_an_hour:,.0f} an hour" if r.fish_an_hour else "none caught" if not r.fish else "just started"),
              ("Biomes", f"{int(sum(r.biomes.values()))}", "started" if r.biomes else "no change seen"),
-             ("Items used", f"{int(used)}", "Controller, Randomizer")]
-    cw = (W - 88 - 3 * 14) / 4
+             ("Biome items", f"{used}", "used")]
     for i, (what, big, small) in enumerate(cells):
-        x = 44 + i * (cw + 14)
-        d.rounded_rectangle((x, 138, x + cw, 262), 16, fill=PANEL, outline=EDGE)
-        d.text((x + 20, 152), what, font=font(20), fill=DIM)
-        d.text((x + 20, 176), big, font=font(38, 700), fill=TEXT)
-        d.text((x + 20, 226), small, font=font(18), fill=FAINT)
+        x = left + i * (right - left + 24) / 4
+        d.text((x, 126), what, font=font(18), fill=DIM)
+        d.text((x, 146), big, font=font(38, 700), fill=TEXT)
+        d.text((x, 194), small, font=font(17), fill=FAINT)
 
     # ---- the strip: which biome when, and what was used in it
-    left, right, top, bottom = 44, W - 44, 318, 378
     at = lambda t: left + (right - left) * (t - r.start) / max(1.0, r.end - r.start)
-    d.text((left, 276), "The sky over this time", font=font(20, 600), fill=TEXT)
-    d.rounded_rectangle((left, top, right, bottom), 10, fill=FIELD)
+    d.rounded_rectangle((left, top, right, bottom), 6, fill=FIELD)
     strip = Image.new("RGB", (W, H), FIELD)
     sd = ImageDraw.Draw(strip)
     for a, b in r.runs:                                     # working, biome not known
@@ -83,7 +76,7 @@ def draw(r: Report, title: str = "Hourly report", line: str = "", zone=time.loca
         if at(b) - at(a) > 2:
             sd.line((at(b), top, at(b), bottom), fill=BACK, width=2)
     mask = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(mask).rounded_rectangle((left, top, right, bottom), 10, fill=255)
+    ImageDraw.Draw(mask).rounded_rectangle((left, top, right, bottom), 6, fill=255)
     img.paste(strip, mask=mask)
     d = ImageDraw.Draw(img)
     for t, tool in r.item_times:
@@ -94,15 +87,16 @@ def draw(r: Report, title: str = "Hourly report", line: str = "", zone=time.loca
         for words, c in (("Strange Controller", TEXT), ("Biome Randomizer", GOLD)):
             if any(words == t for _, t in r.item_times):
                 x -= d.textlength(words, font=font(17))
-                d.text((x, 278), words, font=font(17), fill=DIM)
-                d.polygon([(x - 20, 283), (x - 8, 283), (x - 14, 294)], fill=c)
+                d.text((x, 230), words, font=font(17), fill=DIM)
+                d.polygon([(x - 20, 236), (x - 8, 236), (x - 14, 247)], fill=c)
                 x -= 38
     for i in range(5):
         t = r.start + (r.end - r.start) * i / 4
         d.text((min(max(at(t), left), right), bottom + 8), clock(t), font=font(16), fill=FAINT, anchor=("la", "ma", "ma", "ma", "ra")[i])
 
     # ---- two columns: biomes on the left, the rest on the right
-    y = 430
+    y = 386
+    d.line((left, y - 16, right, y - 16), fill=RULE)
     rows = sorted(r.biome_s.items(), key=lambda q: -q[1])
     d.text((left, y), "Biomes", font=font(20, 600), fill=TEXT)
     for i, (biome, s) in enumerate(rows[:5]):

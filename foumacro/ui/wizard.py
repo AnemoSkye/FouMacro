@@ -4,17 +4,16 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QStackedWidget, QVBoxLayout, QWidget
 
-from ..alerts.biomes import SHOWN
+from ..core import performance
+from . import theme
 from .pages.discord import HookBox
 from .pages.options import HOTKEYS
 from .pages.screen import display_facts
 from .pages.server import LinkBox
-from .sky import Sky
 from .status import forget_missing
 from .widgets import Bound, Mark, Note, Row, Section, button, label
 
 STEPS = ("Let's check your screen", "Your private server", "Messages on Discord", "What would you like it to do?", "Three things to remember")
-SKIES = ("WINDY", "SNOWY", "STARFALL", "RAINY", "HEAVEN")       # a different sky for each step
 
 
 class Wizard(QDialog):
@@ -27,18 +26,20 @@ class Wizard(QDialog):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
-        self.sky = Sky()
-        self.sky.setFixedHeight(104)
-        top = QVBoxLayout(self.sky)
+        above = QWidget()
+        above.setObjectName("strip")
+        above.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        above.setFixedHeight(92)
+        top = QVBoxLayout(above)
         top.setContentsMargins(32, 0, 32, 0)
         top.setSpacing(2)
         self.count = label("", "dim")
-        self.head = label("", size=19, bold=True)
+        self.head = label("", size=theme.HERO, bold=True)
         top.addStretch(1)
         top.addWidget(self.count)
         top.addWidget(self.head)
         top.addStretch(1)
-        outer.addWidget(self.sky)
+        outer.addWidget(above)
         box = QVBoxLayout()
         box.setContentsMargins(32, 22, 32, 20)
         box.setSpacing(16)
@@ -56,7 +57,6 @@ class Wizard(QDialog):
         foot = QHBoxLayout()
         self.back = button("Back", lambda: self.show_step(self.stack.currentIndex() - 1), "quiet")
         self.next = button("Next", self._next, "main")
-        self.next.setProperty("low", True)
         self.next.setMinimumSize(96, 38)
         foot.addWidget(self.back)
         foot.addStretch(1)
@@ -69,7 +69,6 @@ class Wizard(QDialog):
     def show_step(self, i: int) -> None:
         self.stack.setCurrentIndex(i)
         self.head.setText(STEPS[i])
-        self.sky.show_biome(SKIES[i] if SKIES[i] in SHOWN else "")
         self.count.setText(f"Step {i + 1} of {len(STEPS)}")
         self.back.setVisible(i > 0)
         self.next.setText("Finish" if i == len(STEPS) - 1 else "Next")
@@ -105,7 +104,7 @@ class Wizard(QDialog):
         again.addStretch(1)
         s.add(again, 8)
         lay.addWidget(s)
-        lay.addWidget(Note("Not everything needs a check mark yet. You can come back to this later, under Diagnostics, Screen."))
+        lay.addWidget(Note("Not everything needs a check mark yet. You can come back to this later, under Troubleshooting, Screen."))
 
     def _check_screen(self) -> None:
         self.app.windows.find(fresh=True)
@@ -142,7 +141,11 @@ class Wizard(QDialog):
                                  ("merchant.enabled", "Tell me about merchants", "When Mari, Jester or Rin shows up")):
             s.row(title, hint, self.b.switch(key))
         lay.addWidget(s)
-        lay.addWidget(Note("Start small. One or two jobs is plenty for the first day, and there are more in the menu later."))
+        small = performance.small_pc()
+        if small and performance.mode(self.app.cfg).key == "balanced" and not self.app.cfg.get("setup_done"):
+            self.app.cfg.set("performance.mode", "light")
+            lay.addWidget(Note(f"{small}, so Eco mode is on. The switch is at the bottom left of the window.", "Eco"))
+        lay.addWidget(Note("Start small. One or two tasks is plenty for the first day, and there are more in the menu later."))
 
     def _know(self, lay) -> None:
         keys = self.app.cfg.get("hotkeys")

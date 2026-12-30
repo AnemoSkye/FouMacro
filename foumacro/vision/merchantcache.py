@@ -2,7 +2,7 @@
 a visit. This only ever opens the index read-only, and looks at nothing but the time next to three known asset names.
 
 Roblox keeps a loaded model in memory, so each merchant shows here once per Roblox session. Chat covers the rest.
-(MMacro gets around that by swapping entries in Roblox's cache. FouMacro does not change Roblox's files.)
+(Swapping entries in Roblox's cache would get around that, but FouMacro does not change Roblox's files.)
 """
 from __future__ import annotations
 

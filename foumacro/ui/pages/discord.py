@@ -11,17 +11,18 @@ from ...alerts.webhook import check_url
 from ..widgets import Bound, Combo, Page, Section, button, dot_icon, label, restyle
 from .server import SecretEdit
 
-EVENTS = [("biome", "A biome starts", "Only the ones you chose above"),
-          ("merchant", "A merchant shows up", "And what was bought"), ("aura", "You roll something rare", "You decide how rare under Farming, Record rare rolls"),
-          ("eden", "Eden shows up", ""), ("crafting", "Something is crafted", ""), ("quests", "Quests are finished", ""),
-          ("connection", "Roblox disconnects or is back", ""), ("recovery", "A job got stuck", ""),
-          ("items", "A Strange Controller or Biome Randomizer is used", "With what it did"),
-          ("run", "FouMacro starts or stops", "")]
+EVENTS = [("run", "A card for each run", "One message that keeps itself up to date: the task, the biome, your fish and what's next"),
+          ("biome", "A biome starts", "Only the ones you chose above"),
+          ("merchant", "A merchant shows up", "And what was bought"),
+          ("aura", "You roll something rare", "You decide how rare under Tasks, Record rare rolls"),
+          ("eden", "Eden shows up", ""), ("connection", "Roblox disconnects", "The same message then says when you're back")]
+SMALL = [("items", "A Strange Controller or Biome Randomizer is used", "With what it did"), ("crafting", "Something is crafted", ""),
+         ("quests", "Quests are finished", ""), ("recovery", "A task got stuck", "If FouMacro has to stop itself, you hear that right away")]
 MODES = [("off", "No message"), ("post", "Message"), ("ids", "Message + ping me"), ("everyone", "Message + @everyone")]
 QUICK = {"Rare biomes only": lambda n: "ids" if n in RARE else "off", "Every biome": lambda n: "auto",
          "None": lambda n: "off"}
 QUICK_SAYS = {"Rare biomes only": "You get pinged for Glitched, Dreamspace and Cyberspace, and hear nothing about the others.",
-              "Every biome": "One quiet message for each. Glitched, Dreamspace and Cyberspace also ping @everyone.",
+              "Every biome": "A silent message for each, except Normal. Glitched, Dreamspace and Cyberspace ping @everyone.",
               "None": "No messages about biomes."}
 
 
@@ -133,19 +134,22 @@ class Discord(Page):
                   tip="In Discord, turn on Developer Mode under Settings, Advanced. Then right-click your name and choose Copy User ID.")
         self.add(which)
 
-        what = Section("3. What else?", "The hourly report and milestones have their own page, Hourly report.")
+        what = Section("3. What else?", "The hourly report and milestones are under Hourly report.")
         for key, title, hint in EVENTS:
-            what.row(title, hint, b.switch(f"alerts.events.{key}"),
-                     tip=f"You get at most one of these every {self.cfg.get(f'alerts.cooldown_s.{key}')} seconds."
-                     if self.cfg.get(f"alerts.cooldown_s.{key}") else "")
+            what.row(title, hint, b.switch(f"alerts.events.{key}"))
         self.add(what)
+        small = Section("Small updates", "These are collected and arrive together, without a sound.")
+        for key, title, hint in SMALL:
+            small.row(title, hint, b.switch(f"alerts.events.{key}"))
+        small.row("Collect them for", "0 sends each one right away", b.number("alerts.bundle_min", 0, 120, "min"))
+        self.add(small)
 
         extra = Section("Extras")
         extra.row("Include my server link", "Anyone who can read the channel can then join your server", b.switch("alerts.share_server_link"),
                   tip="Only turn this on if everyone in the channel is welcome.")
         extra.row("Include a picture of the game", "Only Roblox, never your desktop", b.switch("alerts.screenshots"))
         wait = Section("Time between two of the same", "Raise these if your channel gets too busy.")
-        for key, title, _ in EVENTS:
+        for key, title, _ in EVENTS[1:]:
             wait.row(title, "", b.number(f"alerts.cooldown_s.{key}", 0, 3600, "s"))
         more = QHBoxLayout()
         self.wait_button = button("Getting too many messages? Set a minimum time between them", self._show_wait, "link")
@@ -161,7 +165,7 @@ class Discord(Page):
     def _mode(self, name: str) -> str:
         """The stored rule in the words of this page: auto becomes what auto does."""
         mode = self.cfg.get("alerts.biomes").get(name, "auto")
-        return ("everyone" if name in RARE else "post") if mode == "auto" else mode
+        return ("everyone" if name in RARE else "off" if name == "NORMAL" else "post") if mode == "auto" else mode
 
     def _draw(self) -> None:
         for name, pick in self.modes.items():

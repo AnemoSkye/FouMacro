@@ -152,7 +152,7 @@ class ReconnectManager:
         w = self.windows.find(fresh=True)
         if w is not None and w.size != want:
             log.warning("Roblox is %dx%d, not %dx%d (monitor %dx%d). If clicks miss, use step 3 "
-                        "under Diagnostics, Screen", *w.size, *want, *monitor)
+                        "under Troubleshooting, Screen", *w.size, *want, *monitor)
         if w is not None:
             ctx.engine.lease.window = w
 
@@ -177,7 +177,7 @@ class ReconnectManager:
                 continue
             if snap.start_at is not None:
                 if presses == START_PRESSES:
-                    raise StepFailed("Start was pressed but the game did not begin. Take its picture again under Diagnostics, Screen")
+                    raise StepFailed("Start was pressed but the game did not begin. Take its picture again under Troubleshooting, Screen")
                 self._say(ctx, "start", n)
                 self._front(ctx)
                 self.click(ctx, snap.window, snap.start_at)
