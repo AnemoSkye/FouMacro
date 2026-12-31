@@ -1257,6 +1257,17 @@
     0.22,
     0.14
    ]
+  },
+  "hud.rolls": {
+   "label": "Leaderboard rolls column",
+   "group": "Title screen and HUD",
+   "kind": "area",
+   "rect": [
+    0.78,
+    0.02,
+    0.22,
+    0.26
+   ]
   }
  }
 }

@@ -48,6 +48,74 @@ _CLOCK_RE = re.compile(r"\b([0-2]?\d)\s*[:.;]\s*([0-5]\d)(?:\s*(am|pm))?\b", re.
 _PHASE_RE = re.compile(r"\b(daytime|nighttime|sunrise|sunset|dawn|dusk|day|night)\b", re.I)
 _PLAY_BTN_RE = re.compile(r"^(?:play|start)(?:\s+game)?$", re.I)
 _ECO_START_ROI = (0.0, 0.82, 0.35, 0.18)
+_ROLLS_INLINE_RE = re.compile(r"\brolls\s*[:=]?\s*([\d][\d,]*(?:\.\d+)?)\s*([kmb])?\b", re.I)
+_ROLLS_NUM_RE = re.compile(r"^\s*([\d][\d,]*(?:\.\d+)?)\s*([kmb])?\s*$", re.I)
+
+
+def _parse_count_token(num_s: str, suffix: str | None) -> int | None:
+    try:
+        clean = num_s.replace(",", "")
+        val = float(clean)
+        mult = {"k": 1_000, "m": 1_000_000, "b": 1_000_000_000}.get((suffix or "").lower(), 1)
+        out = int(round(val * mult))
+        return out if out >= 0 else None
+    except ValueError:
+        return None
+
+
+def parse_leaderboard_rolls(lines) -> int | None:
+    """Parse cumulative Sol's RNG Rolls count from Roblox PlayerList OCR lines."""
+    items: list[tuple[str, float, float]] = []
+    for ln in lines or ():
+        if isinstance(ln, str):
+            items.append((ln.strip(), 0.0, 0.0))
+        else:
+            items.append(((getattr(ln, "text", "") or "").strip(), float(getattr(ln, "x", 0.0)), float(getattr(ln, "y", 0.0))))
+
+    for text, _, _ in items:
+        if not text:
+            continue
+        m = _ROLLS_INLINE_RE.search(text)
+        if m:
+            val = _parse_count_token(m.group(1), m.group(2))
+            if val is not None:
+                return val
+
+    header = next(((tx, hx, hy) for tx, hx, hy in items if re.search(r"\brolls\b", tx, re.I)), None)
+    if header is None:
+        return None
+    _, hx, hy = header
+    has_coords = any(x != 0.0 or y != 0.0 for _, x, y in items)
+    if has_coords:
+        candidates = []
+        for text, x, y in items:
+            if y <= hy:
+                continue
+            m = _ROLLS_NUM_RE.match(text)
+            if not m:
+                continue
+            val = _parse_count_token(m.group(1), m.group(2))
+            if val is None:
+                continue
+            candidates.append((abs(x - hx), y - hy, val))
+        if not candidates:
+            return None
+        # Prefer the column closest to the "Rolls" header, then the top row beneath it.
+        candidates.sort(key=lambda t: (round(t[0] / 60.0), t[1]))
+        return candidates[0][2]
+
+    seen_header = False
+    for text, _, _ in items:
+        if not seen_header:
+            if re.search(r"\brolls\b", text, re.I):
+                seen_header = True
+            continue
+        m = _ROLLS_NUM_RE.match(text)
+        if m:
+            val = _parse_count_token(m.group(1), m.group(2))
+            if val is not None:
+                return val
+    return None
 
 
 def parse_game_time(text: str) -> dict | None:
@@ -135,6 +203,7 @@ class Detector:
         self._times = collections.deque(maxlen=20)
         self._chat_at = self._chat_read_at = 0.0
         self._time_at = 0.0
+        self._rolls_at = 0.0
         self._start_ocr_at = -1e9
         self._start_ocr_pos: tuple[float, float] | None = None
         self._chat_seen: np.ndarray | None = None
@@ -221,6 +290,10 @@ class Detector:
             ev = self._read_game_time(frame, snap.at)
             if ev is not None:
                 snap.events.append(ev)
+        if snap.screen == "in_game" and self.ocr.available and snap.at - self._rolls_at >= 6.0:
+            ev = self._read_rolls(frame, snap.at)
+            if ev is not None:
+                snap.events.append(ev)
 
     def find_start(self, frame: np.ndarray) -> tuple[float, float] | None:
         """The Start / Play button: your sample if there is one, else its green lettering."""
@@ -303,6 +376,19 @@ class Detector:
             }
         except Exception as e:
             log.debug("Reading game time failed: %s", e)
+            return None
+
+    def _read_rolls(self, frame, now: float) -> dict | None:
+        self._rolls_at = now
+        try:
+            img = crop(frame, self.points.get("hud.rolls"))
+            lines = self.ocr.read(img, scale=1.5, quick=True)
+            total = parse_leaderboard_rolls(lines)
+            if total is None:
+                return None
+            return {"kind": "rolls", "at": now, "total": total}
+        except Exception as e:
+            log.debug("Reading leaderboard rolls failed: %s", e)
             return None
 
     def _chat(self, frame: np.ndarray) -> list[dict]:

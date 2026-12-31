@@ -66,7 +66,7 @@ DEFAULTS: dict = {
     "anti_afk": {"enabled": True, "every_min": 5},
     "biome_watch": {"enabled": True},
     "fishing": {
-        "enabled": False, "vip": False, "full_bag_check": True, "sell_every": 0, "sell_all": True, "sell_amount": 10,
+        "enabled": False, "vip": False, "low_fps": False, "full_bag_check": True, "sell_every": 0, "sell_all": True, "sell_amount": 10,
         "shop_enabled": False, "shop_items": {}, "routes": {},
     },
     "items": {

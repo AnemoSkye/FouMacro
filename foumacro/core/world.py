@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 
 
 SOLS_MINS_PER_REAL_S = 5.0
+_TIME_WORDS = {"DAYTIME", "NIGHTTIME", "DAY", "NIGHT", "SUNRISE", "SUNSET", "DAWN", "DUSK"}
+_NOT_BIOMES = {"SOL'S RNG", "SOLS RNG", "ROBLOX"}
 
 
 @dataclass
@@ -25,6 +27,9 @@ class World:
     _pending_clock_at: float = 0.0
     aura: str = ""
     in_menu: bool = False
+    rolls_total: int | None = None
+    rolls_session_base: int | None = None
+    _pending_rolls_total: int | None = None
     place: str = "unknown"              # unknown, spawn or fishing_spot
     joined_at: float = 0.0
     fish_points: float | None = None
@@ -45,16 +50,63 @@ class World:
             self.game_clock_mins, self.game_clock_at = None, 0.0
             self.game_clock_rate = SOLS_MINS_PER_REAL_S
             self._pending_clock_mins, self._pending_clock_at = None, 0.0
+            self.rolls_total = None
+            self.rolls_session_base = None
+            self._pending_rolls_total = None
 
     def set_biome(self, name: str, now: float, wall: float) -> bool:
         """True when it changed."""
         with self.lock:
-            if not name or name == self.biome:
+            cleaned = (name or "").upper().strip()
+            if not cleaned or cleaned in _NOT_BIOMES:
                 return False
-            self.biome, self.biome_at, self.biome_wall = name, now, wall
-            self.recent.insert(0, (wall, name))
+            if cleaned in _TIME_WORDS:
+                cleaned = "NORMAL"
+            if cleaned == self.biome:
+                return False
+            self.biome, self.biome_at, self.biome_wall = cleaned, now, wall
+            self.recent.insert(0, (wall, cleaned))
             del self.recent[200:]
             return True
+
+    def reset_session_rolls(self) -> None:
+        with self.lock:
+            self.rolls_session_base = self.rolls_total
+            self._pending_rolls_total = None
+
+    def set_rolls_total(self, total: int, now: float = 0.0) -> bool:
+        """Update cumulative rolls from Roblox PlayerList OCR with monotonic + 2-strike outlier guard."""
+        if total < 0:
+            return False
+        with self.lock:
+            if self.rolls_total is None:
+                self.rolls_total = int(total)
+                if self.rolls_session_base is None:
+                    self.rolls_session_base = int(total)
+                self._pending_rolls_total = None
+                return True
+            diff = int(total) - self.rolls_total
+            if diff == 0:
+                self._pending_rolls_total = None
+                return False
+            if 0 < diff <= 600:
+                self.rolls_total = int(total)
+                self._pending_rolls_total = None
+                return True
+            if self._pending_rolls_total is not None and abs(int(total) - self._pending_rolls_total) <= 200:
+                session_so_far = max(0, self.rolls_total - (self.rolls_session_base or self.rolls_total))
+                self.rolls_total = int(total)
+                self.rolls_session_base = max(0, int(total) - session_so_far)
+                self._pending_rolls_total = None
+                return True
+            self._pending_rolls_total = int(total)
+            return False
+
+    def session_rolls(self) -> int:
+        with self.lock:
+            if self.rolls_total is None or self.rolls_session_base is None:
+                return 0
+            return max(0, self.rolls_total - self.rolls_session_base)
 
     def set_time(
         self,

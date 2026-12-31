@@ -323,3 +323,112 @@ def test_eco_mode_play_button_ocr_fallback():
     ocr3 = _FakeOcr([Line("Start", 100.0, 90.0)])
     det3 = Detector(_FakeCfg("light"), clock, None, None, _FakePoints(), _FakeMatcher(), ocr3, tail=tail_ingame)
     assert det3.find_start(frame) is None and ocr3.calls == 0
+
+
+def test_biome_time_word_normalization_and_aurora_duration():
+    from foumacro.alerts.biomes import LASTS
+
+    line = (
+        '[BloxstrapRPC] {"command":"SetRichPresence","data":'
+        '{"largeImage":{"hoverText":"DAYTIME"},'
+        '"smallImage":{"hoverText":"Sol\'s RNG"},'
+        '"state":"Equipped _None_"}}'
+    )
+    events = parse(line)
+    assert {"kind": "biome", "name": "NORMAL"} in events
+    assert {"kind": "time", "name": "Daytime"} in events
+    # Transient Equipped _None_ is ignored
+    assert not any(e["kind"] == "aura" for e in events)
+
+    nothing_line = (
+        '[BloxstrapRPC] {"command":"SetRichPresence","data":'
+        '{"largeImage":{"hoverText":"Sol\'s RNG"},'
+        '"state":"Equipped \\"Nothing\\""}}'
+    )
+    events2 = parse(nothing_line)
+    assert not any(e["kind"] == "biome" for e in events2)
+    assert {"kind": "aura", "name": ""} in events2
+
+    w = World()
+    assert w.set_biome("NIGHTTIME", 1.0, 100.0)
+    assert w.biome == "NORMAL"
+    assert not w.set_biome("Sol's RNG", 2.0, 101.0)
+    assert w.biome == "NORMAL"
+    assert LASTS["AURORA"] == 300
+
+
+def test_rolls_parser_world_guard_and_best_aura(tmp_path):
+    from foumacro.vision.detector import parse_leaderboard_rolls
+    from foumacro.vision.ocr import Line
+
+    # Inline form
+    assert parse_leaderboard_rolls(["Rolls: 12,345"]) == 12345
+    assert parse_leaderboard_rolls(["Rolls 1.2M"]) == 1_200_000
+    # PlayerList column form with coordinates
+    lines = [
+        Line("Players", 40.0, 10.0),
+        Line("Rolls", 180.0, 10.0),
+        Line("AnemoSkye", 40.0, 38.0),
+        Line("45,678", 182.0, 38.0),
+        Line("Friend", 40.0, 62.0),
+        Line("99,999", 182.0, 62.0),
+    ]
+    assert parse_leaderboard_rolls(lines) == 45678
+    assert parse_leaderboard_rolls(["unrelated", "123"]) is None
+
+    # World monotonic + 2-strike outlier guard
+    w = World()
+    assert w.set_rolls_total(1000, 1.0)
+    assert w.session_rolls() == 0
+    assert w.set_rolls_total(1015, 5.0)
+    assert w.session_rolls() == 15
+    # Single OCR glitch drop ignored
+    assert not w.set_rolls_total(500, 6.0)
+    assert w.rolls_total == 1015 and w.session_rolls() == 15
+    # Single OCR glitch spike (> 600) ignored
+    assert not w.set_rolls_total(99999, 7.0)
+    assert w.rolls_total == 1015 and w.session_rolls() == 15
+    # Confirmed resync preserves session rolls so far
+    assert w.set_rolls_total(2500, 8.0) is False  # 1st strike
+    assert w.set_rolls_total(2505, 10.0) is True  # 2nd strike confirms
+    assert w.rolls_total == 2505 and w.session_rolls() == 15
+
+    w.reset_session_rolls()
+    assert w.session_rolls() == 0 and w.rolls_total == 2505
+
+    # RemoteServer tracks unlisted aura like "Gifted" and ignores _None_ / Nothing
+    app = _FakeApp(tmp_path)
+    app.engine.machine.active = True
+    srv = RemoteServer(app, host="127.0.0.1")
+    app.bus.emit("aura", name="_None_", biome="NORMAL", running=True)
+    app.bus.emit("aura", name="Nothing", biome="NORMAL", running=True)
+    assert srv._session_rolls == 0 and srv._best_aura is None
+
+    app.bus.emit("aura", name="Gifted", biome="NORMAL", running=True)
+    assert srv._session_rolls == 1 and srv._best_aura == (0, "Gifted")
+    app.engine.world.aura = "Gifted"
+    app.engine.world.set_rolls_total(1000, 1.0)
+    app.engine.world.set_rolls_total(1042, 10.0)
+    st = srv.status_payload()
+    assert st["report"]["rolls"] == 42
+    assert st["report"]["total_rolls"] == 1042
+    assert st["report"]["best_aura"] == {"name": "Gifted", "odds": 0}
+
+
+def test_low_fps_fishing_route_and_setting(tmp_path):
+    from foumacro.remote.server import ALLOWED_SETTINGS
+    from foumacro.routines.game import route
+
+    assert "fishing.low_fps" in ALLOWED_SETTINGS
+    cfg = Config(tmp_path)
+    assert cfg.get("fishing.low_fps") is False
+    normal_flarg = route(cfg, "flarg", vip=False)
+    normal_vip = route(cfg, "flarg", vip=True)
+
+    cfg.set("fishing.low_fps", True)
+    low_flarg = route(cfg, "flarg", vip=False)
+    low_vip = route(cfg, "flarg", vip=True)
+    assert low_flarg[-1][0] > normal_flarg[-1][0]
+    assert low_vip[-1][0] > normal_vip[-1][0]
+    assert route(cfg, "fishing_spot", vip=False)[-1][0] > 6.625
+    assert route(cfg, "fishing_spot", vip=True)[-1][0] > 5.3

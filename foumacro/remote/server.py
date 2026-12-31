@@ -57,6 +57,7 @@ ALLOWED_SETTINGS: tuple[str, ...] = (
     "biome_watch.enabled",
     "fishing.enabled",
     "fishing.vip",
+    "fishing.low_fps",
     "fishing.full_bag_check",
     "fishing.sell_every",
     "fishing.sell_all",
@@ -376,14 +377,47 @@ class RemoteServer:
         self._enable_tunnel = True
         self.last_error = ""
         self._session_rolls = 0
+        self._best_aura: tuple[int, str] | None = None
         try:
             self.app.bus.on("aura", self._on_aura)
             self.app.bus.on("run", self._on_run)
         except Exception:
             pass
 
+    @staticmethod
+    def _aura_odds(name: str, biome: str = "") -> int:
+        if not name:
+            return 0
+        try:
+            from ..routines.upkeep import odds
+            val = odds(name, biome)
+            return int(val or 0)
+        except Exception:
+            return 0
+
+    @staticmethod
+    def _is_real_aura(name: str) -> bool:
+        clean = (name or "").strip().lower()
+        return bool(clean) and clean not in ("_none_", "none", "nothing")
+
+    def _note_aura(self, name: str, biome: str = "") -> None:
+        clean = (name or "").strip()
+        if not self._is_real_aura(clean):
+            return
+        score = self._aura_odds(clean, biome)
+        with self._lock:
+            if self._best_aura is None or score > self._best_aura[0] or (
+                score == self._best_aura[0] and not self._best_aura[1]
+            ):
+                self._best_aura = (score, clean)
+
     def _on_aura(self, _kind, d) -> None:
         try:
+            name = str(d.get("name") or "").strip()
+            biome = str(d.get("biome") or getattr(self.app.engine.world, "biome", "") or "")
+            if not self._is_real_aura(name):
+                return
+            self._note_aura(name, biome)
             if d.get("running") or self.app.engine.machine.active:
                 with self._lock:
                     self._session_rolls += 1
@@ -395,6 +429,7 @@ class RemoteServer:
             if d.get("what") == "started":
                 with self._lock:
                     self._session_rolls = 0
+                    self._best_aura = None
         except Exception:
             pass
 
@@ -678,6 +713,27 @@ class RemoteServer:
         counts: dict[str, int] = {}
         biomes_seen = 0
         report_data: dict = {}
+        if self._is_real_aura(aura):
+            self._note_aura(aura, biome)
+        with self._lock:
+            session_rolls = int(self._session_rolls)
+            tracked_best = self._best_aura
+        world_session_rolls = w.session_rolls()
+        world_total_rolls = w.rolls_total
+
+        def _pick_best_aura(rep_auras) -> dict | None:
+            candidates: list[tuple[int, str]] = []
+            if rep_auras:
+                candidates.append((int(rep_auras[0][0]), str(rep_auras[0][1])))
+            if tracked_best is not None and self._is_real_aura(tracked_best[1]):
+                candidates.append((int(tracked_best[0]), str(tracked_best[1])))
+            if self._is_real_aura(aura):
+                candidates.append((self._aura_odds(aura, biome), aura))
+            if not candidates:
+                return None
+            candidates.sort(key=lambda t: t[0], reverse=True)
+            return {"name": candidates[0][1], "odds": int(candidates[0][0])}
+
         if app.stats is not None:
             try:
                 totals = app.stats.totals("Last run")
@@ -687,8 +743,6 @@ class RemoteServer:
                 pass
             try:
                 rep = app.stats.report(app.stats.since("Last run"))
-                with self._lock:
-                    session_rolls = int(self._session_rolls)
                 report_data = {
                     "working_s": round(rep.running_s, 1),
                     "uptime": round(rep.uptime, 3),
@@ -702,13 +756,10 @@ class RemoteServer:
                         if c.get("used", 0)
                     },
                     "merchants": {k: int(v) for k, v in rep.merchants.items() if v},
-                    "best_aura": (
-                        {"name": rep.auras[0][1], "odds": int(rep.auras[0][0])}
-                        if rep.auras
-                        else None
-                    ),
+                    "best_aura": _pick_best_aura(rep.auras),
                     "rare_rolls": len(rep.auras),
-                    "rolls": max(session_rolls, len(rep.auras)),
+                    "rolls": max(world_session_rolls, session_rolls, len(rep.auras)),
+                    "total_rolls": world_total_rolls,
                     "reconnects": int(rep.back),
                     "lost": int(rep.lost),
                     "biome_s": {pretty(b): round(s, 1) for b, s in rep.biome_s.most_common(6)},
@@ -725,6 +776,16 @@ class RemoteServer:
                 }
             except Exception:
                 report_data = {}
+        if not report_data:
+            best = _pick_best_aura(None)
+            rolls_val = max(world_session_rolls, session_rolls)
+            if best is not None or rolls_val > 0 or world_total_rolls is not None:
+                report_data = {
+                    "best_aura": best,
+                    "rare_rolls": 0,
+                    "rolls": rolls_val,
+                    "total_rolls": world_total_rolls,
+                }
 
         cooldowns: list[dict] = []
         try:
