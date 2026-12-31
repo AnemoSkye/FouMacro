@@ -295,6 +295,7 @@ class Detector:
                 return None
             return {
                 "kind": "time",
+                "at": now,
                 "name": parsed["phase"],
                 "clock": parsed["clock"],
                 "solar_deg": parsed["solar_deg"],

@@ -550,7 +550,7 @@ class Engine:
         elif kind == "time":
             self.world.set_time(
                 event["name"],
-                now,
+                event.get("at", now),
                 clock=event.get("clock", ""),
                 solar_deg=event.get("solar_deg"),
                 is_pm=event.get("is_pm"),

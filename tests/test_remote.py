@@ -241,14 +241,27 @@ def test_parse_game_time_and_world_reset():
     # 12 real seconds * 5 min/s = +60 min -> 08:04 (+31.0 deg AM)
     phase, clk, deg, is_pm = w.live_time(22.0)
     assert (phase, clk, deg, is_pm) == ("Daytime", "08:04", 31.0, False)
-    # Midnight wrap: 23:55 + 2.0 real seconds = +10 min -> 00:05
+    # Midnight wrap: 23:55 + 2.0 real seconds = +10 min -> 00:05 (large jump needs 2 consistent readings)
     w.set_time("Nighttime", 50.0, clock="23:55", solar_deg=-88.75, is_pm=True)
+    w.set_time("Nighttime", 52.0, clock="00:05", solar_deg=-88.75, is_pm=False)
     phase, clk, deg, is_pm = w.live_time(52.0)
     assert (phase, clk, is_pm) == ("Nighttime", "00:05", False)
     assert deg is not None and deg < -85.0
+
+    # Backward -10 min OCR reading NEVER reverses; it slows rate smoothly instead
+    w.set_time("Daytime", 100.0, clock="08:00", solar_deg=30.0, is_pm=False)  # 1st outlier ignored
+    w.set_time("Daytime", 102.0, clock="08:10", solar_deg=32.5, is_pm=False)  # 2nd reading confirms server hop
+    assert w.live_time(102.0)[1] == "08:10"
+    w.set_time("Daytime", 106.0, clock="08:20", solar_deg=35.0, is_pm=False)  # expected 08:30 -> -10m behind
+    assert w.live_time(106.0)[1] == "08:30" and w.game_clock_rate < 5.0
+
+    # Single huge OCR glitch (e.g., 08:30 -> 18:30) is rejected
+    w.set_time("Sunset", 106.0, clock="18:30", solar_deg=0.0, is_pm=True)
+    assert w.live_time(106.0)[1] == "08:30"
+
     w.left_server()
     assert w.game_time == "" and w.game_clock == "" and w.game_solar_deg is None and w.game_solar_pm is None
-    assert w.live_time(60.0) == ("", "", None, None)
+    assert w.live_time(110.0) == ("", "", None, None)
 
 
 def test_eco_mode_play_button_ocr_fallback():
